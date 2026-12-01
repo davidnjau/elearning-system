@@ -1,0 +1,16 @@
+- [x] Build the CENTOP ACADEMY public mockup with home, course catalogue, and course detail pages.
+- [x] Add responsive navigation and demo-only sign-in/enrollment interactions without storing data.
+- [x] Verify routes, filters, interactions, accessibility basics, and preview build health.
+- [x] Add direct sample sign-ins and a learner dashboard with enrolled courses, progress, and upcoming goals.
+- [x] Verify sample sign-in, profile switching, progress, goals, and sign-out on desktop and mobile.
+- [x] Add a sample course player with shared lesson completion.
+- [x] Add sample certificates and public verification.
+- [x] Add sample community and instructor profiles with navigation links.
+- [x] Verify the new screens and interactions on desktop and mobile.
+- [x] Add sample instructor studio for drafting courses (discarded, no saving).
+- [x] Rename the platform to CENTOP ACADEMY and polish typography and text casing.
+- [x] Add and verify sample-only KES checkout, simulated payment confirmation, and transient enrollment updates; do not connect a real gateway.
+- [x] Add sample-only admin dashboard showing all courses, learners, revenue, certificates, instructors and discussions.
+- [ ] Upgrade the instructor course builder with reordering, duplication, lesson types, quizzes, unlock rules, and confirmations.
+- [ ] Add shared sample approval requests and enforce lesson locks in the course player.
+- [ ] Test builder rules, approvals, learner unlocking, accessibility labels, and responsive layouts.

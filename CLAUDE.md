@@ -18,6 +18,13 @@ The root of the repo is `CENTOP Academy — Complete Build Prompt.md` — the si
 
 Phase 1's **skeleton slice** is scaffolded: tooling, CI, docker compose, and a minimal vertical slice (health-check endpoint) proving web → API → Postgres and worker → Redis round trips all work. The pixel-matched UI for all 11 routes, real seed data (6 courses/instructors/etc.), and Redis caching logic are still outstanding Phase 1 work — see `# 12. PHASES`, item 1, in the spec.
 
+A fourth document (`CENTOP Academy — Implementation Pack.md`, since retired) packaged the same spec together with page-by-page build prompts and the full exported Lovable prototype source. Its non-spec content has been extracted into real files, checked into this repo:
+
+- **`docs/page-prompts.md`** — the kickoff porting rules plus one build prompt per route (18 pages). Each page prompt names its phase, which `reference/lovable/` files to copy UI from, what changes from the prototype, which API endpoints it needs, and its acceptance checks. **Read the relevant page prompt before building that route.**
+- **`reference/lovable/`** — the exact Lovable-exported prototype source (routes, components, CSS, lib/business-logic with its existing Vitest tests). Reference only — not a workspace package, not linted/built/dockerized. See `reference/README.md`.
+- **`reference/standalone/`** — static HTML/CSS/JS replicas of every page, for pixel-diffing (1280px / 390px per the page prompts).
+- **`docs/reference/course-builder.css` / `course-builder.js`** — the _approved_ course-builder design (same content as spec §A10), now as real files instead of buried in markdown.
+
 ### Commands
 
 ```bash
@@ -69,6 +76,16 @@ Section 12's phase list and ordering are unchanged by the add-on parts, but Part
 
 **Build the Prisma schema incrementally, per phase — not all at once.** Section 5 (as merged with Parts A/B/C) is large; several entities (`Gate`, `CertificateRequest`, `Asset`, `Statement`, `InstructorAgreement`) only make sense once their owning phase's business logic exists. Creating all tables up front against code that doesn't exist yet invites schema churn. Rough migration sequence: Phase 2 → `User`/`UserRole`/`RefreshToken`/`OAuthAccount`/`Organization`; Phase 3 → `Order`/`Payment`/`Refund`/`Coupon`; Phase 4 → `Course`/`Module`/`Lesson`/`Quiz`/`Question`/`QuizAttempt`/`Gate`/`UnlockRequest`/`Enrollment`/`LessonProgress`; Phase 5 → `Certificate`/`CertificateRequest`; Phase 6 → `Asset`/`AssetAccessLog`/`InstructorAgreement`/`EarningEntry`/`Statement`/`Payout`/`PlatformSettings`/`InstructorInvite`.
 
+## Porting the prototype UI
+
+Per `docs/page-prompts.md`'s kickoff rules — don't re-derive these:
+
+- Copy `reference/lovable/src/styles.css`, `dashboard.css`, `learning.css` into `packages/ui/src/styles/` unchanged (tokens in `:root`/`.dark`); self-host Plus Jakarta Sans + DM Sans via @fontsource instead of the Google Fonts link.
+- Copy `reference/lovable/src/components/ui/*` (shadcn) into `packages/ui`, and `academy-ui.tsx`/`feature-ui.tsx` into `packages/ui/src/academy/` — same component names/props, but strip every `SampleBadge`, persona picker, and `DemoEnrollButton` simulation. Real data comes from the API, never from `reference/lovable/src/lib/*-data.ts` (those become API calls).
+- Each prototype route becomes a thin TanStack Start route (`loader` + `head()` + component) plus a feature folder in `apps/web/src/features/<feature>/`.
+- Move `reference/lovable/src/lib/course-access.ts` and `course-builder.ts`'s _pure domain logic_ (`evaluateGates`, `moveItem`, `duplicateModule`, `unlockRuleError`, etc.) into the API's domain layer, keeping their existing Vitest tests as the starting suite.
+- Build pages in the phase order from `docs/page-prompts.md` / spec §12. A page is done when it matches its `reference/standalone/*.html` replica at 1280px and 390px, has all its states (loading/empty/error/signed-out/no-permission), passes axe, and its acceptance checks pass.
+
 ## Non-obvious constraints carried over from the teardown
 
 These are bugs in the current prototype that the rebuild must _not_ reproduce — worth checking against when implementing the corresponding feature:
@@ -80,10 +97,11 @@ These are bugs in the current prototype that the rebuild must _not_ reproduce �
 - **Lesson completion is rule-based**, not a single unconditional click (video ≥80% watched, quiz ≥ pass mark, assignment graded PASS, etc.) — see workflow C in the spec.
 - **Gates replace the old `prerequisiteLessonId` field.** Module/lesson unlocking is a composable set of `Gate` rows (`PREVIOUS_COMPLETE`, `QUIZ_PASS`, `INSTRUCTOR_APPROVAL`), not a single FK — see workflow G and Part A.
 - **Certificates are not unconditional.** Each course has a `certificateMode` (`AUTO` | `INSTRUCTOR_APPROVAL` | `NONE`) chosen by its instructor; `INSTRUCTOR_APPROVAL` routes through a `CertificateRequest` in the instructor's Approvals inbox before issuance — see workflow C.
+- **The course builder is the one page that does NOT port from `reference/lovable/`.** `reference/lovable/src/components/course-builder.tsx` (inline rows + a separate unlock-rule dialog) was superseded — build `/teach`'s builder from `docs/reference/course-builder.css`/`course-builder.js` instead (outline-for-structure, side-sheet-for-details, inline quiz questions). Only the _domain logic_ in `course-builder.ts`/`course-access.ts` carries over, not the `.tsx` layout.
 - Every button needs an accessible name, every content image needs alt text — the audit found both missing in the prototype.
 
 ## Design tokens (must match exactly when rebuilding the UI)
 
-OKLCH CSS variables: `--background 98.7% .008 92`, `--foreground 23.7% .026 162`, `--primary 37% .076 151`, `--primary-foreground 99.1% .003 89`, `--secondary 95% .028 133`, `--accent 93.7% .046 80`, `--muted 96.4% .012 84`, `--border 90% .018 101`, `--card 99.8% .003 90`, `--ring 52% .07 151`, `--radius 0.625rem`. Add a terracotta token (~`oklch(62% .13 45)`) and a `--warning` token (`oklch(93% .05 30)` background / `oklch(45% .15 30)` foreground — read from the reference `course-builder.css` ".c2-chip.warn" rule, section 8) plus dark-mode equivalents for every token.
+OKLCH CSS variables: `--background 98.7% .008 92`, `--foreground 23.7% .026 162`, `--primary 37% .076 151`, `--primary-foreground 99.1% .003 89`, `--secondary 95% .028 133`, `--accent 93.7% .046 80`, `--muted 96.4% .012 84`, `--border 90% .018 101`, `--card 99.8% .003 90`, `--ring 52% .07 151`, `--radius 0.625rem`. Add a terracotta token (~`oklch(62% .13 45)`) and a `--warning` token (`oklch(93% .05 30)` background / `oklch(45% .15 30)` foreground — read from `docs/reference/course-builder.css`'s `.c2-chip.warn` rule) plus dark-mode equivalents for every token. The real `reference/lovable/src/styles.css` has the full token set including `--success` (see `docs/page-prompts.md` 2.0).
 
 Fonts: Plus Jakarta Sans (headings), DM Sans (body), a serif display face for the single green accent word in headlines. Signature motifs: ✳ glyph dividers, uppercase eyebrow labels, pastel initials avatars, pill buttons with trailing arrow.

@@ -7,3 +7,8 @@ coverage
 pnpm-lock.yaml
 packages/contracts/src/generated
 packages/db/prisma/migrations
+
+# UI/UX reference material — kept byte-identical to the spec it was
+# extracted from, not reformatted by our tooling. See reference/README.md.
+reference
+docs/reference
