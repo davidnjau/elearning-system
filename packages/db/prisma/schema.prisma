@@ -14,3 +14,239 @@ model HealthCheck {
   status    String   @default("ok")
   checkedAt DateTime @default(now())
 }
+
+// ---------------------------------------------------------------------------
+// Phase 1 public-pages slice of the real data model (spec section 5). Only
+// the entities needed to serve home/catalogue/course-detail/instructors are
+// brought forward here; everything else (Enrollment, Order, Certificate,
+// Gate, Quiz, etc.) is deferred per CLAUDE.md's "Mapping the add-on parts
+// onto the 9 phases" migration sequence.
+// ---------------------------------------------------------------------------
+
+enum UserRoleType {
+  LEARNER
+  INSTRUCTOR
+  ADMIN
+}
+
+enum CourseLevel {
+  INTRODUCTORY
+  INTERMEDIATE
+  ADVANCED
+}
+
+enum CourseFormat {
+  SELF_PACED
+  LIVE
+  HYBRID
+}
+
+enum CourseStatus {
+  DRAFT
+  IN_REVIEW
+  CHANGES_REQUESTED
+  PUBLISHED
+  ARCHIVED
+  DEACTIVATED
+}
+
+enum CertificateMode {
+  AUTO
+  INSTRUCTOR_APPROVAL
+  NONE
+}
+
+enum LessonType {
+  VIDEO
+  AUDIO
+  READING
+  QUIZ
+  ASSIGNMENT
+  FIELD_TASK
+  LIVE
+}
+
+enum InstructorStatus {
+  ACTIVE
+  SUSPENDED
+  PENDING
+}
+
+/// Trimmed to Phase 1 fields only — no phone/password/2FA yet (Phase 2 auth).
+model User {
+  id        String    @id @default(uuid(7))
+  email     String?   @unique
+  name      String
+  legalName String?
+  avatarUrl String?
+  locale    String    @default("en")
+  country   String?
+  timezone  String?
+  deletedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  roles             UserRole[]
+  instructorProfile InstructorProfile?
+  coursesTaught     Course[]           @relation("CourseInstructor")
+  articles          Article[]
+}
+
+model UserRole {
+  userId String
+  role   UserRoleType
+  user   User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, role])
+}
+
+model InstructorProfile {
+  userId        String           @id
+  slug          String           @unique
+  headline      String?
+  bio           String?
+  expertiseTags String[]         @default([])
+  status        InstructorStatus @default(ACTIVE)
+  isFeatured    Boolean          @default(false)
+  verifiedAt    DateTime?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+}
+
+model Category {
+  id        String   @id @default(uuid(7))
+  slug      String   @unique
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  courses Course[]
+}
+
+model Course {
+  id                     String          @id @default(uuid(7))
+  slug                   String          @unique
+  title                  String
+  subtitle               String?
+  description            String
+  categoryId             String
+  instructorUserId       String
+  level                  CourseLevel
+  format                 CourseFormat
+  language               String          @default("en")
+  priceMinor             Int
+  currency               String          @default("KES")
+  isFree                 Boolean         @default(false)
+  status                 CourseStatus    @default(DRAFT)
+  outcomes               String[]        @default([])
+  audience               String?
+  thumbnailUrl           String?
+  publishedVersionId     String?         @unique
+  certificateMode        CertificateMode @default(AUTO)
+  certificateMinScorePct Int?
+  isFeatured             Boolean         @default(false)
+  // Seeded placeholders until Review/Enrollment exist (Phase 3/4).
+  ratingAvg              Float           @default(0)
+  ratingCount            Int             @default(0)
+  enrollmentCount        Int             @default(0)
+  /// Seed-time-only denormalized cache enabling the catalogue's duration
+  /// facet filter in SQL. NOT a source of truth — course detail/curriculum
+  /// responses always recompute live from Lesson rows. Recomputed by
+  /// CatalogService whenever curriculum writes exist (Phase 6 studio
+  /// onward); until then this is set once at seed time.
+  durationMinutesCache   Int             @default(0)
+  deletedAt              DateTime?
+  createdAt              DateTime        @default(now())
+  updatedAt              DateTime        @updatedAt
+
+  category         Category        @relation(fields: [categoryId], references: [id])
+  instructor       User            @relation("CourseInstructor", fields: [instructorUserId], references: [id])
+  versions         CourseVersion[]
+  publishedVersion CourseVersion?  @relation("PublishedVersion", fields: [publishedVersionId], references: [id])
+
+  @@index([status, categoryId])
+  @@index([isFree, format, level, language])
+}
+
+model CourseVersion {
+  id          String    @id @default(uuid(7))
+  courseId    String
+  version     Int
+  snapshot    Json?
+  publishedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  course            Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  publishedOnCourse Course?  @relation("PublishedVersion")
+  modules           Module[]
+
+  @@unique([courseId, version])
+}
+
+model Module {
+  id              String   @id @default(uuid(7))
+  courseVersionId String
+  position        Int
+  title           String
+  summary         String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  courseVersion CourseVersion @relation(fields: [courseVersionId], references: [id], onDelete: Cascade)
+  lessons       Lesson[]
+
+  @@index([courseVersionId, position])
+}
+
+model Lesson {
+  id              String     @id @default(uuid(7))
+  moduleId        String
+  position        Int
+  title           String
+  type            LessonType
+  durationMinutes Int
+  isPreview       Boolean    @default(false)
+  isRequired      Boolean    @default(true)
+  completionRule  Json       @default("{}")
+  content         Json       @default("{}")
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  module Module @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+
+  @@index([moduleId, position])
+}
+
+model Article {
+  id          String    @id @default(uuid(7))
+  slug        String    @unique
+  title       String
+  excerpt     String
+  bodyMdx     String
+  category    String
+  readMinutes Int
+  coverKey    String?
+  authorId    String?
+  publishedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  author User? @relation(fields: [authorId], references: [id])
+
+  @@index([publishedAt])
+}
+
+model NewsletterSubscriber {
+  id             String    @id @default(uuid(7))
+  email          String    @unique
+  confirmedAt    DateTime?
+  unsubscribedAt DateTime?
+  confirmToken   String    @unique
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+}

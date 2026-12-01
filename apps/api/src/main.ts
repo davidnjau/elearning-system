@@ -2,6 +2,7 @@ import { NestFactory } from "@nestjs/core";
 import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import { Logger } from "nestjs-pino";
+import { cleanupOpenApiDoc } from "nestjs-zod";
 import "reflect-metadata";
 
 import { AppModule } from "./app.module.js";
@@ -24,12 +25,15 @@ async function bootstrap(): Promise<void> {
     new DocumentBuilder()
       .setTitle("CENTOP Academy API")
       .setDescription(
-        "Phase 1 scaffold — health check only; the full API lands over subsequent phases.",
+        "Phase 1 public pages — health, catalog, instructors, content (home/newsletter). " +
+          "The full API (auth, commerce, course player, etc.) lands over subsequent phases.",
       )
       .setVersion("0.1.0")
       .build(),
   );
-  SwaggerModule.setup("api/docs", app, document);
+  // Required by nestjs-zod: without this, nullable Zod fields emit OpenAPI
+  // 3.1-style `type: [T, "null"]`, which orval's 3.0 validator rejects.
+  SwaggerModule.setup("api/docs", app, cleanupOpenApiDoc(document, { version: "3.0" }));
 
   await app.listen(env.PORT, "0.0.0.0");
 }
