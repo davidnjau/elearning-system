@@ -1,6 +1,6 @@
 # CENTOP Academy
 
-A practical, sustainability-focused e-learning platform for Africa (Agriculture, Sustainability, Business skills). See `CENTOP Academy — Teardown & Build Prompt.md` for the full product/technical spec; see `CLAUDE.md` for a condensed orientation.
+A practical, sustainability-focused e-learning platform for Africa (Agriculture, Sustainability, Business skills). See `CENTOP Academy — Complete Build Prompt.md` for the full product/technical spec; see `CLAUDE.md` for a condensed orientation.
 
 Status: Phase 1 skeleton — monorepo tooling, CI, Docker Compose, and a health-check vertical slice (web → API → Postgres, worker → Redis) are wired and verified. The pixel-matched UI, real seed data, and caching logic are still outstanding.
 
@@ -15,6 +15,9 @@ pnpm workspaces + Turborepo, TypeScript strict.
 - `packages/db` — Prisma schema, migrations, seed.
 - `packages/ui` — shared design-system components.
 - `packages/config` — shared ESLint/TypeScript/Prettier/Vitest presets.
+- `apps/file-gateway` (not yet scaffolded) — dedicated auth'd streaming proxy for private files, lands with the storage/course-player work.
+
+File storage is self-hosted (SeaweedFS in production, Garage as a supported alternative) behind one `StoragePort` interface — no AWS/Cloudflare R2. Local dev runs a single-container SeaweedFS plus ClamAV for upload scanning.
 
 ## Prerequisites
 
@@ -34,7 +37,7 @@ pnpm install
 Bring up infra in containers, run the apps on the host:
 
 ```bash
-docker compose up -d postgres redis meilisearch localstack mailpit
+docker compose up -d postgres redis meilisearch seaweedfs clamav mailpit
 pnpm --filter @centop/db db:generate
 pnpm --filter @centop/db db:migrate
 pnpm --filter @centop/db db:seed
@@ -66,15 +69,17 @@ docker compose up --build
 
 ## Ports
 
-| Service                           | Port |
-| --------------------------------- | ---- |
-| web                               | 3000 |
-| api                               | 3001 |
-| postgres                          | 5435 |
-| redis                             | 6380 |
-| meilisearch                       | 7700 |
-| localstack (S3, stands in for R2) | 4566 |
-| mailpit UI                        | 8026 |
+| Service                | Port |
+| ---------------------- | ---- |
+| web                    | 3000 |
+| api                    | 3001 |
+| postgres               | 5435 |
+| redis                  | 6380 |
+| meilisearch            | 7700 |
+| seaweedfs (S3 gateway) | 8333 |
+| seaweedfs (master)     | 9333 |
+| clamav                 | 3310 |
+| mailpit UI             | 8026 |
 
 Postgres/redis ports are shifted from their 5432/6379 defaults to avoid clashing with other local projects — see `docker-compose.yml`.
 

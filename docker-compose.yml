@@ -36,19 +36,31 @@ services:
     ports:
       - "7700:7700"
 
-  # S3-compatible local storage, standing in for Cloudflare R2. MinIO's
-  # Docker Hub and Quay images now require an authenticated pull (2025
-  # licensing change), so Phase 1 uses LocalStack's S3 service instead.
-  localstack:
-    # Pinned to the last free community-edition major; "latest" (2026.x
-    # calendar versioning) now requires a Pro license/auth token to boot.
-    image: localstack/localstack:4.9
-    environment:
-      SERVICES: s3
+  # Self-hosted S3-compatible object storage (spec Part B) — single-container
+  # dev mode per B1 ("a single-container SeaweedFS (`weed server -s3`) in
+  # docker compose"). Production runs the full master/volume/filer topology;
+  # local dev only needs the S3 gateway to exist behind the same StoragePort
+  # interface the app will use.
+  seaweedfs:
+    image: chrislusf/seaweedfs
+    command: server -s3 -dir=/data -master.volumeSizeLimitMB=512
     ports:
-      - "4566:4566"
+      - "8333:8333" # S3 gateway
+      - "9333:9333" # master
     volumes:
-      - localstack-data:/var/lib/localstack
+      - seaweedfs-data:/data
+
+  # Malware scanning for the upload pipeline (spec B6/B11). Official image is
+  # amd64-only; Docker Desktop's QEMU emulation handles arm64 hosts (Apple
+  # Silicon) transparently — acceptable for a background scanning daemon in
+  # local dev, where throughput isn't time-critical.
+  clamav:
+    image: clamav/clamav:1.4
+    platform: linux/amd64
+    ports:
+      - "3310:3310"
+    volumes:
+      - clamav-data:/var/lib/clamav
 
   mailpit:
     image: axllent/mailpit
@@ -101,4 +113,5 @@ services:
 
 volumes:
   pgdata:
-  localstack-data:
+  seaweedfs-data:
+  clamav-data:
