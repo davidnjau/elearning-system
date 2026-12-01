@@ -1,0 +1,16 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// Phase 1 scaffolding only: proves Postgres connectivity end-to-end through
+/// Prisma -> the API's health endpoint. Replaced by the real data model (spec
+/// section 5) once Phase 2 lands.
+model HealthCheck {
+  id        String   @id @default(uuid())
+  status    String   @default("ok")
+  checkedAt DateTime @default(now())
+}

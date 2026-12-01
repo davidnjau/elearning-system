@@ -1,0 +1,47 @@
+{
+  "name": "@centop/web",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "dotenv -e ../../.env -- vite dev --port 3000",
+    "build": "vite build",
+    "start": "vite preview --port 3000 --host 0.0.0.0",
+    "routes:generate": "tsr generate",
+    "lint": "eslint .",
+    "typecheck": "pnpm routes:generate && tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@centop/contracts": "workspace:*",
+    "@centop/ui": "workspace:*",
+    "@tailwindcss/vite": "4.3.5",
+    "@tanstack/react-query": "5.108.4",
+    "@tanstack/react-router": "1.170.46",
+    "@tanstack/react-router-ssr-query": "1.167.3",
+    "@tanstack/react-start": "1.170.0",
+    "class-variance-authority": "0.7.1",
+    "clsx": "2.1.1",
+    "lucide-react": "1.85.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "tailwind-merge": "3.7.2",
+    "tailwindcss": "4.3.5",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@centop/config": "workspace:*",
+    "@tanstack/router-cli": "1.168.1",
+    "@tanstack/router-plugin": "1.170.0",
+    "@types/node": "24.19.4",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.0",
+    "dotenv-cli": "11.1.0",
+    "eslint": "10.16.0",
+    "jsdom": "31.0.1",
+    "typescript": "5.9.3",
+    "vite": "8.4.0",
+    "vitest": "5.1.2"
+  }
+}

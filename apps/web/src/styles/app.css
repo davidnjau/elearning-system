@@ -1,0 +1,51 @@
+@import "tailwindcss";
+
+/*
+ * Design tokens from the teardown (see repo-root CLAUDE.md). Values are
+ * OKLCH, read from the live prototype's CSS — these are the ones to match
+ * pixel-for-pixel when the real pages land.
+ */
+:root {
+  --background: oklch(98.7% 0.008 92);
+  --foreground: oklch(23.7% 0.026 162);
+  --primary: oklch(37% 0.076 151);
+  --primary-foreground: oklch(99.1% 0.003 89);
+  --secondary: oklch(95% 0.028 133);
+  --accent: oklch(93.7% 0.046 80);
+  --muted: oklch(96.4% 0.012 84);
+  --border: oklch(90% 0.018 101);
+  --card: oklch(99.8% 0.003 90);
+  --ring: oklch(52% 0.07 151);
+  --terracotta: oklch(62% 0.13 45);
+  --radius: 0.625rem;
+}
+
+/*
+ * TODO(design): dark-mode equivalents for every token above. The spec
+ * (build prompt section 2) requires them but doesn't supply values — these
+ * need real design input before Phase 1's design system is complete.
+ */
+.dark {
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-accent: var(--accent);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-card: var(--card);
+  --color-ring: var(--ring);
+  --color-terracotta: var(--terracotta);
+  --radius-lg: var(--radius);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-sm: calc(var(--radius) - 4px);
+}
+
+body {
+  background-color: var(--color-background);
+  color: var(--color-foreground);
+}

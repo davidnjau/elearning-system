@@ -4,14 +4,40 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## State of this repository
 
-There is no application code here yet. The only file is `CENTOP Academy — Teardown & Build Prompt.md`, which is both:
+The root of the repo is still `CENTOP Academy — Teardown & Build Prompt.md`, which is both:
 
 1. A teardown of an existing Lovable-generated prototype (front-end only, no backend/auth/payments/persistence — every piece of data is hard-coded and resets on refresh).
 2. A full build spec (the fenced ```markdown block at "The build prompt") for rebuilding that prototype into a production system, to be executed in 9 ordered phases (section 12 of the doc).
 
-There are no build, lint, or test commands yet — nothing has been scaffolded. When work starts, it will presumably follow the monorepo layout below, at which point this file should be updated with the real commands (pnpm scripts, docker compose, etc.).
-
 **Before doing any implementation work in this repo, read the full spec document first** — it is the source of truth for data model, API shape, caching rules, security requirements, and phase ordering. Do not re-derive architecture decisions that are already specified there.
+
+Phase 1's **skeleton slice** is scaffolded: tooling, CI, docker compose, and a minimal vertical slice (health-check endpoint) proving web → API → Postgres and worker → Redis round trips all work. The pixel-matched UI for all 11 routes, real seed data (6 courses/instructors/etc.), and Redis caching logic are still outstanding Phase 1 work — see `# 12. PHASES`, item 1, in the spec.
+
+### Commands
+
+```bash
+pnpm install                                   # install all workspaces
+
+# Local dev loop (fast HMR) — bring up infra only, run apps on the host
+docker compose up -d postgres redis meilisearch localstack mailpit
+pnpm --filter @centop/db db:generate
+pnpm --filter @centop/db db:migrate
+pnpm --filter @centop/db db:seed
+pnpm dev                                       # turbo run dev — all apps, hot reload
+
+# Full-stack smoke test — apps + infra all in containers
+docker compose up --build
+
+pnpm lint                                      # turbo run lint (per-package flat ESLint configs)
+pnpm typecheck                                 # turbo run typecheck
+pnpm test                                      # turbo run test (vitest; passWithNoTests until real tests land)
+pnpm build                                     # turbo run build
+pnpm --filter @centop/contracts generate       # regenerate the orval client (needs apps/api running, reads /api/docs-json)
+```
+
+Ports: web `3000`, api `3001` (Swagger at `/api/docs`), Postgres `5435`, Redis `6380` (shifted from the 5432/6379 defaults to avoid clashing with other local projects — see `docker-compose.yml`), Meilisearch `7700`, LocalStack (S3 stand-in for R2) `4566`, Mailpit UI `8026`.
+
+Single-package commands follow the `pnpm --filter <name> <script>` pattern, e.g. `pnpm --filter @centop/api test:e2e`, `pnpm --filter @centop/db db:studio`.
 
 ## Target architecture (as specified in the build prompt)
 
@@ -29,7 +55,7 @@ Full data model, API module list, Redis key/caching conventions, and per-phase d
 
 ## Non-obvious constraints carried over from the teardown
 
-These are bugs in the current prototype that the rebuild must *not* reproduce — worth checking against when implementing the corresponding feature:
+These are bugs in the current prototype that the rebuild must _not_ reproduce — worth checking against when implementing the corresponding feature:
 
 - **One session, multiple roles.** The prototype has separate learner/instructor identities (signed in as one, header shows the other). The rebuild uses a single session covering all roles a user holds (`UserRole` is multi-valued per user).
 - **Certificate codes must resolve to the correct holder.** The prototype has mismatched certificate IDs (wrong holder, "not found" on a freshly earned cert). Certificates are issued with a collision-checked code, Ed25519-signed payload hash, and must verify cryptographically at `/verify/$code`.

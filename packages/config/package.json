@@ -1,0 +1,36 @@
+{
+  "name": "@centop/config",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./eslint/base": "./eslint/base.js",
+    "./eslint/react": "./eslint/react.js",
+    "./eslint/node": "./eslint/node.js",
+    "./typescript/base.json": "./typescript/base.json",
+    "./typescript/react-app.json": "./typescript/react-app.json",
+    "./typescript/node-lib.json": "./typescript/node-lib.json",
+    "./prettier": "./prettier/index.js",
+    "./vitest/base": "./vitest/base.ts"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint-config-prettier": "10.1.9",
+    "eslint-import-resolver-typescript": "4.4.5",
+    "eslint-plugin-import-x": "4.18.1",
+    "eslint-plugin-jsx-a11y": "6.10.2",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "globals": "17.14.0",
+    "typescript-eslint": "8.74.0",
+    "vitest": "5.1.2"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "eslint": "10.16.0",
+    "typescript": "5.9.3"
+  }
+}

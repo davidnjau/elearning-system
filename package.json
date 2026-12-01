@@ -1,0 +1,54 @@
+{
+  "name": "centop-academy",
+  "private": true,
+  "packageManager": "pnpm@10.2.0",
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "prepare": "husky",
+    "db:generate": "pnpm --filter @centop/db db:generate",
+    "db:migrate": "pnpm --filter @centop/db db:migrate",
+    "db:seed": "pnpm --filter @centop/db db:seed",
+    "db:studio": "pnpm --filter @centop/db db:studio",
+    "contracts:generate": "pnpm --filter @centop/contracts generate"
+  },
+  "dependencies": {
+    "@centop/config": "workspace:*"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "21.3.0",
+    "@commitlint/config-conventional": "21.3.0",
+    "eslint": "10.16.0",
+    "husky": "9.1.7",
+    "lint-staged": "17.6.3",
+    "prettier": "3.10.1",
+    "prettier-plugin-tailwindcss": "0.8.1",
+    "turbo": "2.11.13",
+    "typescript": "5.9.3"
+  },
+  "lint-staged": {
+    "*.{ts,tsx}": [
+      "eslint --fix"
+    ],
+    "*.{ts,tsx,js,jsx,json,md,css}": [
+      "prettier --write"
+    ]
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "@prisma/engines",
+      "@scarf/scarf",
+      "esbuild",
+      "msgpackr-extract",
+      "prisma"
+    ]
+  }
+}

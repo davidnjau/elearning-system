@@ -1,0 +1,4 @@
+{
+  "extends": "@centop/config/typescript/react-app.json",
+  "include": ["src"]
+}

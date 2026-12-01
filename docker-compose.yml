@@ -1,0 +1,104 @@
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-centop}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-centop}
+      POSTGRES_DB: ${POSTGRES_DB:-centop}
+    ports:
+      # Host port shifted — 5432-5434 are already taken by unrelated
+      # containers on dev machines that run several Postgres-backed projects.
+      - "5435:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-centop}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7.4-alpine
+    ports:
+      # Host port shifted — 6379 is already taken by an unrelated container.
+      - "6380:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  meilisearch:
+    image: getmeili/meilisearch:v1.13
+    environment:
+      MEILI_MASTER_KEY: ${MEILI_KEY:-masterKey}
+      MEILI_NO_ANALYTICS: "true"
+    ports:
+      - "7700:7700"
+
+  # S3-compatible local storage, standing in for Cloudflare R2. MinIO's
+  # Docker Hub and Quay images now require an authenticated pull (2025
+  # licensing change), so Phase 1 uses LocalStack's S3 service instead.
+  localstack:
+    # Pinned to the last free community-edition major; "latest" (2026.x
+    # calendar versioning) now requires a Pro license/auth token to boot.
+    image: localstack/localstack:4.9
+    environment:
+      SERVICES: s3
+    ports:
+      - "4566:4566"
+    volumes:
+      - localstack-data:/var/lib/localstack
+
+  mailpit:
+    image: axllent/mailpit
+    ports:
+      # Host ports shifted by one to avoid clashing with an unrelated
+      # mailhog container some dev machines already run on 8025/1025.
+      - "8026:8025"
+      - "1026:1025"
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-centop}:${POSTGRES_PASSWORD:-centop}@postgres:5432/${POSTGRES_DB:-centop}
+      REDIS_URL: redis://redis:6379
+    ports:
+      - "3001:3001"
+
+  worker:
+    build:
+      context: .
+      dockerfile: apps/worker/Dockerfile
+    depends_on:
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      REDIS_URL: redis://redis:6379
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    depends_on:
+      - api
+    env_file: .env
+    environment:
+      API_URL: http://api:3001
+    ports:
+      - "3000:3000"
+
+volumes:
+  pgdata:
+  localstack-data:

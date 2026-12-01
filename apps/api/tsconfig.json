@@ -1,0 +1,9 @@
+{
+  "extends": "@centop/config/typescript/node-lib.json",
+  "compilerOptions": {
+    "outDir": "dist",
+    "rootDir": "src",
+    "declaration": false
+  },
+  "include": ["src"]
+}

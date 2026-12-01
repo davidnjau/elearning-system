@@ -1,0 +1,10 @@
+node_modules
+**/node_modules
+**/dist
+**/.output
+**/.vite
+**/.turbo
+*.tsbuildinfo
+packages/contracts/src/generated
+.git
+*.log

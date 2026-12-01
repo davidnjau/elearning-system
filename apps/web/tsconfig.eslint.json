@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.json",
+  "include": ["src", "*.js", "*.ts", "*.config.ts"],
+  "exclude": ["src/routeTree.gen.ts"]
+}
