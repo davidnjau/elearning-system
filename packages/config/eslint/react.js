@@ -16,6 +16,13 @@ export const reactConfig = [
     },
     rules: {
       ...reactHooks.configs.recommended.rules,
+      // NumericInput wraps a native <input> but isn't a native element itself,
+      // so jsx-a11y can't see through it by default — tell it to treat a
+      // <label> wrapping <NumericInput> the same as wrapping a real <input>.
+      "jsx-a11y/label-has-associated-control": [
+        "error",
+        { controlComponents: ["NumericInput", "Checkbox", "Textarea"] },
+      ],
     },
   },
 ];

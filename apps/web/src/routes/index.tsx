@@ -1,31 +1,49 @@
-import { PlaceholderButton } from "@centop/ui";
-import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 
-import { fetchHealth } from "../lib/api-client";
-
-const healthQueryOptions = queryOptions({
-  queryKey: ["health"],
-  queryFn: () => fetchHealth(),
-});
+import { AppPageFrame } from "../components/app-page-frame.js";
+import { ClosingCtaSection } from "../features/home/components/closing-cta-section.js";
+import { ExpertsSection } from "../features/home/components/experts-section.js";
+import { FeaturedCoursesSection } from "../features/home/components/featured-courses-section.js";
+import { HeroSection } from "../features/home/components/hero-section.js";
+import { InsightsSection } from "../features/home/components/insights-section.js";
+import { ProofBandSection } from "../features/home/components/proof-band-section.js";
+import { StorySection } from "../features/home/components/story-section.js";
+import { homeQueryOptions, useHome } from "../features/home/hooks/use-home.js";
 
 export const Route = createFileRoute("/")({
-  loader: ({ context }) =>
-    context.queryClient.query({ ...healthQueryOptions, staleTime: "static" }),
-  component: Home,
+  head: () => ({
+    meta: [
+      { title: "CENTOP ACADEMY — Learning for a changing Africa" },
+      {
+        name: "description",
+        content:
+          "Practical, people-powered online learning for agriculture, sustainability, and business professionals across Africa.",
+      },
+      { property: "og:title", content: "CENTOP ACADEMY — Learning for a changing Africa" },
+      {
+        property: "og:description",
+        content: "Practical, people-powered learning for people moving their communities forward.",
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
+  loader: ({ context }) => context.queryClient.query({ ...homeQueryOptions, staleTime: "static" }),
+  component: HomePage,
 });
 
-function Home() {
-  const health = useSuspenseQuery(healthQueryOptions);
+function HomePage() {
+  const { data: home } = useHome();
 
   return (
-    <main className="mx-auto my-16 w-[min(42rem,calc(100%-2rem))]">
-      <h1 className="text-5xl font-bold tracking-tight text-primary">CENTOP Academy</h1>
-      <p className="mt-4 text-foreground">
-        Phase 1 scaffold — API status: <strong>{health.data.status}</strong> (db connected:{" "}
-        {String(health.data.dbConnected)})
-      </p>
-      <PlaceholderButton className="mt-6">Explore courses</PlaceholderButton>
-    </main>
+    <AppPageFrame>
+      <HeroSection featuredInstructors={home.featuredInstructors} />
+      <ProofBandSection stats={home.stats} />
+      <FeaturedCoursesSection courses={home.featuredCourses} />
+      <StorySection />
+      <ExpertsSection instructors={home.featuredInstructors} />
+      <InsightsSection articles={home.latestArticles} />
+      <ClosingCtaSection />
+    </AppPageFrame>
   );
 }

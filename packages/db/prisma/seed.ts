@@ -1,4 +1,12 @@
+import bcrypt from "bcryptjs";
+
 import { prisma } from "../src/index.js";
+
+import {
+  SEED_INSTRUCTOR_LOGIN_SLUGS,
+  SEED_LEARNER_LOGIN_EMAIL,
+  SEED_PASSWORD,
+} from "./seed-credentials.js";
 
 // ---------------------------------------------------------------------------
 // Seed data copied/translated from reference/lovable/src/lib/academy-data.ts
@@ -58,6 +66,17 @@ interface SeedCourse {
   learners: number;
   outcomes: string[];
   audience: string;
+  /// Restores the prototype's per-course `duration`/`durationHours` fields
+  /// (academy-data.ts) — the seed previously dropped these in favor of a
+  /// synthetic per-lesson formula, which is why every course used to land
+  /// in the catalogue's "Under 4 hours" bucket regardless of its real length.
+  durationWeeks: number;
+  durationHours: number;
+  /// Restores the prototype's dropped `assessment` field.
+  capstoneProject: string;
+  /// "en" | "sw" | "fr" — most courses stay English; two are deliberately
+  /// diversified so the language facet/display fix is visibly meaningful.
+  language: string;
   modules: SeedModule[];
 }
 
@@ -133,15 +152,6 @@ const LEARNERS = [
   { name: "David Njau", email: "david.njau@example.com", country: "Kenya" },
 ];
 
-// `sharedCurriculum`'s 3 named module titles, repeated by position across
-// every course in the prototype (the 4th module, where it exists, falls
-// back to "Module N" in the prototype — replaced below with real titles).
-const MODULE_TITLES_BY_POSITION: readonly [string, string, string] = [
-  "Start with the essentials",
-  "Turn insight into action",
-  "Plan your next step",
-];
-
 const COURSES: SeedCourse[] = [
   {
     slug: "climate-smart-farming",
@@ -163,21 +173,25 @@ const COURSES: SeedCourse[] = [
     ],
     audience:
       "Smallholder farming teams, agricultural extension professionals, and anyone ready to explore climate resilience in agriculture.",
+    durationWeeks: 4,
+    durationHours: 6,
+    capstoneProject: "Field action plan",
+    language: "en",
     modules: [
       {
-        title: MODULE_TITLES_BY_POSITION[0],
+        title: "Read the changing season",
         lessons: ["The changing season", "Climate signals on the farm", "Your starting point"].map(
           (title) => ({ title }),
         ),
       },
       {
-        title: MODULE_TITLES_BY_POSITION[1],
+        title: "Build living soils",
         lessons: ["Living soils", "Cover, compost and crop rotation", "A soil action plan"].map(
           (title) => ({ title }),
         ),
       },
       {
-        title: MODULE_TITLES_BY_POSITION[2],
+        title: "Make every drop count",
         lessons: ["Every drop counts", "Water-smart choices", "Designing for your context"].map(
           (title) => ({ title }),
         ),
@@ -210,21 +224,25 @@ const COURSES: SeedCourse[] = [
     ],
     audience:
       "Early-stage founders, informal business owners and practical optimists who want more confidence in their money decisions.",
+    durationWeeks: 3,
+    durationHours: 5,
+    capstoneProject: "Cash-flow worksheet",
+    language: "en",
     modules: [
       {
-        title: MODULE_TITLES_BY_POSITION[0],
+        title: "Map your money",
         lessons: ["Your money map", "Find the numbers that matter", "Costs and pricing basics"].map(
           (title) => ({ title }),
         ),
       },
       {
-        title: MODULE_TITLES_BY_POSITION[1],
+        title: "Read your cash flow",
         lessons: ["Cash flow, made clear", "Plan for the quiet months", "A cash-flow snapshot"].map(
           (title) => ({ title }),
         ),
       },
       {
-        title: MODULE_TITLES_BY_POSITION[2],
+        title: "Budget with intention",
         lessons: ["Budget with intention", "Set a business goal", "A useful next step"].map(
           (title) => ({ title }),
         ),
@@ -251,9 +269,13 @@ const COURSES: SeedCourse[] = [
     ],
     audience:
       "Community organizers, local environmental groups, educators and teams building practical sustainability projects.",
+    durationWeeks: 5,
+    durationHours: 8,
+    capstoneProject: "Community pilot outline",
+    language: "en",
     modules: [
       {
-        title: MODULE_TITLES_BY_POSITION[0],
+        title: "See the waste system",
         lessons: [
           "See the system",
           "Materials in your neighbourhood",
@@ -261,13 +283,13 @@ const COURSES: SeedCourse[] = [
         ].map((title) => ({ title })),
       },
       {
-        title: MODULE_TITLES_BY_POSITION[1],
+        title: "Learn with your community",
         lessons: ["Learn with the community", "Ask better questions", "A shared goal"].map(
           (title) => ({ title }),
         ),
       },
       {
-        title: MODULE_TITLES_BY_POSITION[2],
+        title: "Design a small pilot",
         lessons: [
           "Design a small pilot",
           "Make it work locally",
@@ -302,21 +324,25 @@ const COURSES: SeedCourse[] = [
     ],
     audience:
       "Agricultural advisors and growers looking for a practical next step in water management.",
+    durationWeeks: 2,
+    durationHours: 4,
+    capstoneProject: "Irrigation plan",
+    language: "en",
     modules: [
       {
-        title: MODULE_TITLES_BY_POSITION[0],
+        title: "Know your water context",
         lessons: ["Know your water context", "Crop and soil needs", "A simple water audit"].map(
           (title) => ({ title }),
         ),
       },
       {
-        title: MODULE_TITLES_BY_POSITION[1],
+        title: "Compare your options",
         lessons: ["Compare your options", "Plan a system", "Common maintenance checks"].map(
           (title) => ({ title }),
         ),
       },
       {
-        title: MODULE_TITLES_BY_POSITION[2],
+        title: "Build your irrigation plan",
         lessons: ["Water with intention", "Build your irrigation plan", "Share and refine"].map(
           (title) => ({ title }),
         ),
@@ -343,21 +369,25 @@ const COURSES: SeedCourse[] = [
     ],
     audience:
       "Founders and small teams who want to show up more consistently online without a complicated marketing stack.",
+    durationWeeks: 2,
+    durationHours: 3,
+    capstoneProject: "One-week content plan",
+    language: "sw",
     modules: [
       {
-        title: MODULE_TITLES_BY_POSITION[0],
+        title: "Tell your story simply",
         lessons: ["Your story, simply", "Who you serve", "A clear business message"].map(
           (title) => ({ title }),
         ),
       },
       {
-        title: MODULE_TITLES_BY_POSITION[1],
+        title: "Make it easy to see",
         lessons: ["Make it easy to see", "Photo and video basics", "A one-week content rhythm"].map(
           (title) => ({ title }),
         ),
       },
       {
-        title: MODULE_TITLES_BY_POSITION[2],
+        title: "Learn from the signals",
         lessons: ["Learn from the signals", "Talk with your customers", "Your next-week plan"].map(
           (title) => ({ title }),
         ),
@@ -384,21 +414,25 @@ const COURSES: SeedCourse[] = [
     ],
     audience:
       "Neighbourhood groups, schools, market teams and anyone curious about a simple circular-economy project.",
+    durationWeeks: 3,
+    durationHours: 5,
+    capstoneProject: "Compost pilot checklist",
+    language: "fr",
     modules: [
       {
-        title: MODULE_TITLES_BY_POSITION[0],
+        title: "Meet your materials",
         lessons: ["Meet your materials", "What compost needs", "Choose your starting place"].map(
           (title) => ({ title }),
         ),
       },
       {
-        title: MODULE_TITLES_BY_POSITION[1],
+        title: "Build the habit",
         lessons: ["Build the habit", "A small, steady routine", "Invite your community in"].map(
           (title) => ({ title }),
         ),
       },
       {
-        title: MODULE_TITLES_BY_POSITION[2],
+        title: "Keep it healthy",
         lessons: ["Keep it healthy", "Notice and adjust", "Your starter checklist"].map(
           (title) => ({ title }),
         ),
@@ -468,12 +502,15 @@ const ARTICLES: SeedArticle[] = [
 
 const LESSON_TYPE_CYCLE = ["READING", "VIDEO", "READING", "QUIZ"] as const;
 
-function lessonDurationMinutes(lessonIndexInModule: number): number {
-  // Same formula as the prototype's sharedCurriculum (`8 + lessonIndex * 3`),
-  // computed directly rather than string-parsed since there's no live
-  // import of reference/lovable's TS file at runtime — the resulting
-  // numbers are identical.
-  return 8 + lessonIndexInModule * 3;
+/// Distributes a course's real total (durationHours * 60) across every
+/// lesson so the sum is always exact — replaces the old synthetic
+/// `8 + i*3` formula, which produced totals disconnected from the
+/// prototype's real per-course duration and made every course land in the
+/// catalogue's "Under 4 hours" bucket regardless of its actual length.
+function distributeLessonMinutes(totalMinutes: number, lessonCount: number): number[] {
+  const base = Math.floor(totalMinutes / lessonCount);
+  const remainder = totalMinutes - base * lessonCount;
+  return Array.from({ length: lessonCount }, (_, i) => base + (i < remainder ? 1 : 0));
 }
 
 function lessonContent(type: string, title: string): { body: string } | Record<string, never> {
@@ -498,13 +535,23 @@ async function seedCategories(): Promise<Map<string, string>> {
 
 async function seedInstructors(): Promise<Map<string, string>> {
   const userIdBySlug = new Map<string, string>();
+  const seedPasswordHash = await bcrypt.hash(SEED_PASSWORD, 12);
 
   for (const instructor of INSTRUCTORS) {
     const email = `${instructor.slug}@centop.example`;
+    const passwordHash = (SEED_INSTRUCTOR_LOGIN_SLUGS as readonly string[]).includes(
+      instructor.slug,
+    )
+      ? seedPasswordHash
+      : undefined;
     const user = await prisma.user.upsert({
       where: { email },
-      create: { email, name: instructor.name, country: instructor.country },
-      update: { name: instructor.name, country: instructor.country },
+      create: { email, name: instructor.name, country: instructor.country, passwordHash },
+      update: {
+        name: instructor.name,
+        country: instructor.country,
+        ...(passwordHash && { passwordHash }),
+      },
     });
 
     await prisma.userRole.upsert({
@@ -536,11 +583,18 @@ async function seedInstructors(): Promise<Map<string, string>> {
 }
 
 async function seedLearners(): Promise<void> {
+  const seedPasswordHash = await bcrypt.hash(SEED_PASSWORD, 12);
+
   for (const learner of LEARNERS) {
+    const passwordHash = learner.email === SEED_LEARNER_LOGIN_EMAIL ? seedPasswordHash : undefined;
     const user = await prisma.user.upsert({
       where: { email: learner.email },
-      create: { email: learner.email, name: learner.name, country: learner.country },
-      update: { name: learner.name, country: learner.country },
+      create: { email: learner.email, name: learner.name, country: learner.country, passwordHash },
+      update: {
+        name: learner.name,
+        country: learner.country,
+        ...(passwordHash && { passwordHash }),
+      },
     });
 
     await prisma.userRole.upsert({
@@ -563,12 +617,9 @@ async function seedCourses(
     }
 
     const priceMinor = course.priceKsh * 100;
-    let durationMinutesTotal = 0;
-    for (const courseModule of course.modules) {
-      for (let i = 0; i < courseModule.lessons.length; i++) {
-        durationMinutesTotal += lessonDurationMinutes(i);
-      }
-    }
+    const totalLessonCount = course.modules.reduce((sum, m) => sum + m.lessons.length, 0);
+    const durationMinutesTotal = course.durationHours * 60;
+    const lessonMinutes = distributeLessonMinutes(durationMinutesTotal, totalLessonCount);
 
     const courseRow = await prisma.course.upsert({
       where: { slug: course.slug },
@@ -581,19 +632,23 @@ async function seedCourses(
         instructorUserId,
         level: course.level,
         format: course.format,
+        language: course.language,
         priceMinor,
         isFree: priceMinor === 0,
         status: "PUBLISHED",
         outcomes: course.outcomes,
         audience: course.audience,
-        thumbnailUrl: `/images/courses/${course.slug}.jpg`,
+        // .svg, not .jpg — no real course photography exists yet; apps/web/public/images/courses/
+        // ships a generated placeholder graphic per slug instead (see B2 in the implementation plan).
+        thumbnailUrl: `/images/courses/${course.slug}.svg`,
         certificateMode: "AUTO",
         isFeatured: index < 3,
         // Invented placeholders — no Review table exists yet to source a
         // real rating from. Flagged here, not silently made up elsewhere.
         ratingAvg: 4.8,
         ratingCount: Math.round(course.learners * 0.3),
-        enrollmentCount: course.learners,
+        durationWeeks: course.durationWeeks,
+        capstoneProject: course.capstoneProject,
         durationMinutesCache: durationMinutesTotal,
       },
       update: {
@@ -604,12 +659,15 @@ async function seedCourses(
         instructorUserId,
         level: course.level,
         format: course.format,
+        language: course.language,
         priceMinor,
         isFree: priceMinor === 0,
         outcomes: course.outcomes,
         audience: course.audience,
+        thumbnailUrl: `/images/courses/${course.slug}.svg`,
         isFeatured: index < 3,
-        enrollmentCount: course.learners,
+        durationWeeks: course.durationWeeks,
+        capstoneProject: course.capstoneProject,
         durationMinutesCache: durationMinutesTotal,
       },
     });
@@ -631,6 +689,7 @@ async function seedCourses(
     // than tracking a stable natural key per module/lesson.
     await prisma.module.deleteMany({ where: { courseVersionId: versionRow.id } });
 
+    let lessonCursor = 0;
     for (const [modulePosition, courseModule] of course.modules.entries()) {
       const moduleRow = await prisma.module.create({
         data: {
@@ -648,12 +707,13 @@ async function seedCourses(
             position: lessonIndex,
             title: lesson.title,
             type,
-            durationMinutes: lessonDurationMinutes(lessonIndex),
+            durationMinutes: lessonMinutes[lessonCursor] ?? 10,
             isPreview: modulePosition === 0 && lessonIndex === 0,
             isRequired: true,
             content: lessonContent(type, lesson.title),
           },
         });
+        lessonCursor += 1;
       }
     }
   }

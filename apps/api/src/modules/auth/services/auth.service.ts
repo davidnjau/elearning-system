@@ -1,0 +1,68 @@
+import type { AuthSessionResponse, MeResponse } from "@centop/contracts";
+import { ConflictException, Injectable, UnauthorizedException } from "@nestjs/common";
+
+import { BcryptPasswordHasher } from "../domain/password-hasher.js";
+import { generateSessionToken, hashSessionToken, SESSION_TTL_MS } from "../domain/session-token.js";
+import { SessionRepository } from "../repositories/session.repository.js";
+import type { UserWithRoles } from "../repositories/user-auth.repository.js";
+import { UserAuthRepository } from "../repositories/user-auth.repository.js";
+
+@Injectable()
+export class AuthService {
+  private readonly passwordHasher = new BcryptPasswordHasher();
+
+  constructor(
+    private readonly userAuthRepository: UserAuthRepository,
+    private readonly sessionRepository: SessionRepository,
+  ) {}
+
+  async register(name: string, email: string, password: string): Promise<AuthSessionResponse> {
+    const existing = await this.userAuthRepository.findByEmail(email);
+    if (existing) {
+      throw new ConflictException("An account with this email already exists");
+    }
+
+    const passwordHash = await this.passwordHasher.hash(password);
+    const user = await this.userAuthRepository.createLearner(name, email, passwordHash);
+    return this.issueSession(user);
+  }
+
+  async login(email: string, password: string): Promise<AuthSessionResponse> {
+    const user = await this.userAuthRepository.findByEmail(email);
+    if (!user?.passwordHash || !(await this.passwordHasher.verify(password, user.passwordHash))) {
+      throw new UnauthorizedException("Invalid email or password");
+    }
+    return this.issueSession(user);
+  }
+
+  async logout(token: string): Promise<void> {
+    await this.sessionRepository.deleteByTokenHash(hashSessionToken(token));
+  }
+
+  async resolveUser(token: string): Promise<UserWithRoles | null> {
+    const session = await this.sessionRepository.findByTokenHash(hashSessionToken(token));
+    if (!session || session.expiresAt < new Date()) return null;
+    return this.userAuthRepository.findById(session.userId);
+  }
+
+  toMeResponse(user: UserWithRoles): MeResponse {
+    return {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      avatarUrl: user.avatarUrl,
+      roles: user.roles.map((role) => role.role),
+      instructorSlug: user.instructorProfile?.slug ?? null,
+    };
+  }
+
+  private async issueSession(user: UserWithRoles): Promise<AuthSessionResponse> {
+    const token = generateSessionToken();
+    await this.sessionRepository.create(
+      user.id,
+      hashSessionToken(token),
+      new Date(Date.now() + SESSION_TTL_MS),
+    );
+    return { token, user: this.toMeResponse(user) };
+  }
+}

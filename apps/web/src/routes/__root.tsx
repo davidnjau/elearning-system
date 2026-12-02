@@ -1,10 +1,16 @@
+import type { MeResponse } from "@centop/contracts";
+import { Button, Toaster } from "@centop/ui";
 import type { QueryClient } from "@tanstack/react-query";
-import { HeadContent, Scripts, createRootRouteWithContext } from "@tanstack/react-router";
+import { HeadContent, Link, Scripts, createRootRouteWithContext } from "@tanstack/react-router";
+import { ArrowLeft } from "lucide-react";
 
+import { AppPageFrame } from "../components/app-page-frame.js";
+import { meQueryOptions } from "../features/auth/hooks/use-me.js";
 import appCss from "../styles/app.css?url";
 
-interface RouterContext {
+export interface RouterContext {
   queryClient: QueryClient;
+  user: MeResponse | null;
 }
 
 export const Route = createRootRouteWithContext<RouterContext>()({
@@ -16,6 +22,11 @@ export const Route = createRootRouteWithContext<RouterContext>()({
     ],
     links: [{ rel: "stylesheet", href: appCss }],
   }),
+  beforeLoad: async ({ context }) => ({
+    user: await context.queryClient.query(meQueryOptions),
+  }),
+  notFoundComponent: RootNotFound,
+  errorComponent: RootError,
   shellComponent: RootDocument,
 });
 
@@ -27,8 +38,46 @@ function RootDocument({ children }: { children: React.ReactNode }) {
       </head>
       <body>
         {children}
+        <Toaster position="top-center" />
         <Scripts />
       </body>
     </html>
+  );
+}
+
+function RootNotFound() {
+  return (
+    <AppPageFrame>
+      <section className="not-found-course wrap">
+        <span className="eyebrow">A little detour</span>
+        <h1>This page doesn&apos;t exist.</h1>
+        <p>It may have moved, or the link might be out of date.</p>
+        <Button asChild>
+          <Link to="/">
+            <ArrowLeft size={16} /> Back home
+          </Link>
+        </Button>
+      </section>
+    </AppPageFrame>
+  );
+}
+
+function RootError({ error }: { error: unknown }) {
+  // TODO(sentry): report `error` once Sentry is wired up.
+  console.error(error);
+
+  return (
+    <AppPageFrame>
+      <section className="not-found-course wrap">
+        <span className="eyebrow">Something went wrong</span>
+        <h1>We hit a snag loading this page.</h1>
+        <p>Try again, or head back to the homepage.</p>
+        <Button asChild>
+          <Link to="/">
+            <ArrowLeft size={16} /> Back home
+          </Link>
+        </Button>
+      </section>
+    </AppPageFrame>
   );
 }

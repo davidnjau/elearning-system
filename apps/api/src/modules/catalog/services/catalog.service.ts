@@ -25,9 +25,12 @@ export class CatalogService {
 
   async list(query: CourseListQuery): Promise<CourseListResponse> {
     const { items, nextCursorId } = await this.courseRepository.listPublished(query);
+    const enrollmentCounts = await this.courseRepository.countEnrollmentsByCourseIds(
+      items.map((course) => course.id),
+    );
 
     return {
-      items: items.map((course) => this.toSummary(course)),
+      items: items.map((course) => this.toSummary(course, enrollmentCounts.get(course.id) ?? 0)),
       nextCursor: nextCursorId,
       facets: await this.buildFacets(query),
     };
@@ -38,7 +41,8 @@ export class CatalogService {
     if (!course) {
       throw new NotFoundException(`Course "${slug}" not found`);
     }
-    return this.toDetail(course);
+    const enrollmentCounts = await this.courseRepository.countEnrollmentsByCourseIds([course.id]);
+    return this.toDetail(course, enrollmentCounts.get(course.id) ?? 0);
   }
 
   async getCurriculum(slug: string): Promise<CourseCurriculum> {
@@ -69,15 +73,21 @@ export class CatalogService {
 
   async featured(limit: number): Promise<CourseSummary[]> {
     const courses = await this.courseRepository.featured(limit);
-    return courses.map((course) => this.toSummary(course));
+    const enrollmentCounts = await this.courseRepository.countEnrollmentsByCourseIds(
+      courses.map((course) => course.id),
+    );
+    return courses.map((course) => this.toSummary(course, enrollmentCounts.get(course.id) ?? 0));
   }
 
   async coursesByInstructor(instructorUserId: string): Promise<CourseSummary[]> {
     const courses = await this.courseRepository.findPublishedByInstructor(instructorUserId);
-    return courses.map((course) => this.toSummary(course));
+    const enrollmentCounts = await this.courseRepository.countEnrollmentsByCourseIds(
+      courses.map((course) => course.id),
+    );
+    return courses.map((course) => this.toSummary(course, enrollmentCounts.get(course.id) ?? 0));
   }
 
-  private toSummary(course: CourseWithDetail): CourseSummary {
+  private toSummary(course: CourseWithDetail, enrollmentCount: number): CourseSummary {
     const modules = course.publishedVersion?.modules ?? [];
 
     return {
@@ -94,21 +104,24 @@ export class CatalogService {
       isFree: course.isFree,
       durationMinutes: computeDurationMinutes(modules),
       lessonCount: computeLessonCount(modules),
+      moduleCount: computeModuleCount(modules),
       instructor: {
         name: course.instructor.name,
         slug: course.instructor.instructorProfile?.slug ?? "",
       },
       ratingAvg: course.ratingAvg,
       ratingCount: course.ratingCount,
-      enrollmentCount: course.enrollmentCount,
+      enrollmentCount,
+      durationWeeks: course.durationWeeks,
+      capstoneProject: course.capstoneProject,
     };
   }
 
-  private toDetail(course: CourseWithDetail): CourseDetail {
+  private toDetail(course: CourseWithDetail, enrollmentCount: number): CourseDetail {
     const modules = course.publishedVersion?.modules ?? [];
 
     return {
-      ...this.toSummary(course),
+      ...this.toSummary(course, enrollmentCount),
       description: course.description,
       outcomes: course.outcomes,
       audience: course.audience,

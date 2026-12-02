@@ -72,24 +72,81 @@ enum InstructorStatus {
   PENDING
 }
 
-/// Trimmed to Phase 1 fields only — no phone/password/2FA yet (Phase 2 auth).
-model User {
-  id        String    @id @default(uuid(7))
-  email     String?   @unique
-  name      String
-  legalName String?
-  avatarUrl String?
-  locale    String    @default("en")
-  country   String?
-  timezone  String?
-  deletedAt DateTime?
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
+enum RevealAnswers {
+  NEVER
+  AFTER_PASS
+  AFTER_EACH_ATTEMPT
+  AFTER_FINAL_ATTEMPT
+}
 
-  roles             UserRole[]
-  instructorProfile InstructorProfile?
-  coursesTaught     Course[]           @relation("CourseInstructor")
-  articles          Article[]
+enum QuestionType {
+  SINGLE
+  MULTI
+  TRUE_FALSE
+  SHORT_TEXT
+}
+
+enum GateTargetType {
+  MODULE
+  LESSON
+}
+
+enum GateType {
+  PREVIOUS_COMPLETE
+  QUIZ_PASS
+  INSTRUCTOR_APPROVAL
+}
+
+/// Shared PENDING/APPROVED/REJECTED enum for both UnlockRequest and
+/// CertificateRequest — the spec names these as two separately-named enums
+/// with an identical value set; collapsed to one here deliberately.
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+/// Trimmed to Phase 1 fields only, plus a minimal email/password auth slice
+/// (see Session below) — no phone/OTP/2FA/OAuth yet (full Phase 2 auth).
+model User {
+  id           String    @id @default(uuid(7))
+  email        String?   @unique
+  /// Nullable — only email/password accounts set this. Swappable behind
+  /// the API's PasswordHasher interface if a real provider lands later.
+  passwordHash String?
+  name         String
+  legalName    String?
+  avatarUrl    String?
+  locale       String    @default("en")
+  country      String?
+  timezone     String?
+  deletedAt    DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  roles                UserRole[]
+  instructorProfile    InstructorProfile?
+  coursesTaught        Course[]             @relation("CourseInstructor")
+  articles             Article[]
+  sessions             Session[]
+  enrollments          Enrollment[]
+  lessonProgress       LessonProgress[]
+  unlockDecisions      UnlockRequest[]      @relation("UnlockRequestDecidedBy")
+  certificateDecisions CertificateRequest[] @relation("CertificateRequestDecidedBy")
+}
+
+/// Opaque-token session store (not JWT) — tokenHash is a sha256 of the
+/// random token handed to the client; the raw token never touches the DB.
+model Session {
+  id        String   @id @default(uuid(7))
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 model UserRole {
@@ -149,10 +206,17 @@ model Course {
   certificateMode        CertificateMode @default(AUTO)
   certificateMinScorePct Int?
   isFeatured             Boolean         @default(false)
-  // Seeded placeholders until Review/Enrollment exist (Phase 3/4).
+  // Seeded placeholder — no Review table exists yet (out of scope).
   ratingAvg              Float           @default(0)
   ratingCount            Int             @default(0)
-  enrollmentCount        Int             @default(0)
+  /// Real per-course total (prototype's academy-data.ts `durationHours`,
+  /// restored). Course cards/detail show "N weeks · M hours", not a
+  /// synthetic lesson-minute sum — see CatalogService for why this and
+  /// durationMinutesCache both exist side by side.
+  durationWeeks          Int?
+  /// Restores the prototype's dropped `assessment` field (e.g. "Field
+  /// action plan") — the course's end-of-course deliverable, if any.
+  capstoneProject        String?
   /// Seed-time-only denormalized cache enabling the catalogue's duration
   /// facet filter in SQL. NOT a source of truth — course detail/curriculum
   /// responses always recompute live from Lesson rows. Recomputed by
@@ -167,9 +231,52 @@ model Course {
   instructor       User            @relation("CourseInstructor", fields: [instructorUserId], references: [id])
   versions         CourseVersion[]
   publishedVersion CourseVersion?  @relation("PublishedVersion", fields: [publishedVersionId], references: [id])
+  enrollments      Enrollment[]
 
   @@index([status, categoryId])
   @@index([isFree, format, level, language])
+}
+
+/// Minimal enrollment record — no Order/Payment table: "payment not yet
+/// connected" checkout confirms straight to this row (see Build spec
+/// Part B/C for the real commerce model, out of scope here).
+model Enrollment {
+  id                  String    @id @default(uuid(7))
+  userId              String
+  courseId            String
+  enrolledAt          DateTime  @default(now())
+  /// Plain "certificate issued" flag — deliberately NOT a real signed
+  /// Certificate record (no PDF, no crypto signature, no /verify/$code).
+  /// That's separate future work needing SeaweedFS storage + key
+  /// management; this flag is enough for the dashboard's completion banner.
+  certificateIssuedAt DateTime?
+
+  user               User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course             Course              @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  quizAttempts       QuizAttempt[]
+  unlockRequests     UnlockRequest[]
+  certificateRequest CertificateRequest?
+
+  @@unique([userId, courseId])
+  @@index([courseId])
+}
+
+/// One row per (user, lesson). completedAt null = not yet completed.
+/// Percent-complete is always derived live from these rows, never stored.
+model LessonProgress {
+  id          String    @id @default(uuid(7))
+  userId      String
+  lessonId    String
+  completedAt DateTime?
+  note        String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lesson Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, lessonId])
+  @@index([lessonId])
 }
 
 model CourseVersion {
@@ -199,6 +306,7 @@ model Module {
 
   courseVersion CourseVersion @relation(fields: [courseVersionId], references: [id], onDelete: Cascade)
   lessons       Lesson[]
+  gates         Gate[]
 
   @@index([courseVersionId, position])
 }
@@ -217,9 +325,142 @@ model Lesson {
   createdAt       DateTime   @default(now())
   updatedAt       DateTime   @updatedAt
 
-  module Module @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  module   Module           @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  progress LessonProgress[]
+  quiz     Quiz?
+  gates    Gate[]
 
   @@index([moduleId, position])
+}
+
+model Quiz {
+  id                  String        @id @default(uuid(7))
+  lessonId            String        @unique
+  passMarkPct         Int           @default(70)
+  maxAttempts         Int?
+  cooldownMinutes     Int           @default(0)
+  timeLimitMinutes    Int?
+  shuffleQuestions    Boolean       @default(false)
+  shuffleOptions      Boolean       @default(false)
+  questionsPerAttempt Int?
+  revealAnswers       RevealAnswers @default(AFTER_PASS)
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+
+  lesson    Lesson        @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  questions Question[]
+  attempts  QuizAttempt[]
+  gates     Gate[]
+}
+
+model Question {
+  id          String       @id @default(uuid(7))
+  quizId      String
+  position    Int
+  type        QuestionType
+  prompt      String
+  /// Array of { id, text }.
+  options     Json         @default("[]")
+  /// Option ids for SINGLE/MULTI/TRUE_FALSE; accepted answer strings for SHORT_TEXT.
+  correct     Json         @default("[]")
+  points      Int          @default(1)
+  explanation String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  quiz Quiz @relation(fields: [quizId], references: [id], onDelete: Cascade)
+
+  @@index([quizId, position])
+}
+
+/// One row per attempt. questionIds freezes the drawn set/order so a later
+/// edit to the question bank never affects an attempt already in progress.
+/// answers/scorePct/passed/submittedAt stay null until submit.
+model QuizAttempt {
+  id           String    @id @default(uuid(7))
+  quizId       String
+  enrollmentId String
+  questionIds  Json
+  startedAt    DateTime  @default(now())
+  expiresAt    DateTime?
+  submittedAt  DateTime?
+  answers      Json?
+  scorePct     Int?
+  passed       Boolean?
+  attemptNo    Int
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  quiz       Quiz       @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  enrollment Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+
+  @@index([quizId, enrollmentId])
+}
+
+/// Exactly one of moduleId/lessonId is set, matching targetType — enforced
+/// in the service layer (no portable multi-column CHECK constraint added
+/// here, consistent with the rest of this schema).
+model Gate {
+  id          String         @id @default(uuid(7))
+  targetType  GateTargetType
+  moduleId    String?
+  lessonId    String?
+  type        GateType
+  quizId      String?
+  minScorePct Int?
+  learnerNote String?
+  position    Int
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  module         Module?         @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  lesson         Lesson?         @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  quiz           Quiz?           @relation(fields: [quizId], references: [id])
+  unlockRequests UnlockRequest[]
+
+  @@index([moduleId])
+  @@index([lessonId])
+}
+
+model UnlockRequest {
+  id             String         @id @default(uuid(7))
+  gateId         String
+  enrollmentId   String
+  status         ApprovalStatus @default(PENDING)
+  learnerMessage String?
+  decidedById    String?
+  decidedAt      DateTime?
+  decisionNote   String?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  gate       Gate       @relation(fields: [gateId], references: [id], onDelete: Cascade)
+  enrollment Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  decidedBy  User?      @relation("UnlockRequestDecidedBy", fields: [decidedById], references: [id])
+
+  @@unique([gateId, enrollmentId])
+  @@index([enrollmentId])
+}
+
+/// Deliberate scope boundary: no Certificate table / signed PDF / verify
+/// code here — that's separate future work (Ed25519 signing, PDF
+/// generation, SeaweedFS storage, /verify/$code). This model only tracks
+/// the approval workflow; Enrollment.certificateIssuedAt is the actual
+/// "issued" flag.
+model CertificateRequest {
+  id           String         @id @default(uuid(7))
+  enrollmentId String         @unique
+  status       ApprovalStatus @default(PENDING)
+  requestedAt  DateTime       @default(now())
+  decidedById  String?
+  decidedAt    DateTime?
+  decisionNote String?
+  /// Scores/submissions/notes captured at request time — an immutable
+  /// record even if live quiz scores later change.
+  snapshot     Json
+
+  enrollment Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  decidedBy  User?      @relation("CertificateRequestDecidedBy", fields: [decidedById], references: [id])
 }
 
 model Article {

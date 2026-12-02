@@ -19,6 +19,31 @@ export const courseDetailInclude = {
 
 export type CourseWithDetail = Prisma.CourseGetPayload<{ include: typeof courseDetailInclude }>;
 
+/// Separate from courseDetailInclude (used by the catalogue/home pages,
+/// which don't need gate/quiz data) — only the course player and its
+/// gate-evaluation logic need this heavier include.
+export const courseOutlineInclude = {
+  publishedVersion: {
+    include: {
+      modules: {
+        orderBy: { position: "asc" },
+        include: {
+          gates: true,
+          lessons: {
+            orderBy: { position: "asc" },
+            include: {
+              gates: true,
+              quiz: { include: { questions: { orderBy: { position: "asc" } } } },
+            },
+          },
+        },
+      },
+    },
+  },
+} satisfies Prisma.CourseInclude;
+
+export type CourseWithOutline = Prisma.CourseGetPayload<{ include: typeof courseOutlineInclude }>;
+
 const DURATION_BUCKETS = {
   under4h: { lt: 240 },
   "4to6h": { gte: 240, lte: 360 },
@@ -35,6 +60,20 @@ export class CourseRepository {
     return this.prisma.course.findFirst({
       where: { slug, status: "PUBLISHED", deletedAt: null },
       include: courseDetailInclude,
+    });
+  }
+
+  findPublishedBySlugWithOutline(slug: string): Promise<CourseWithOutline | null> {
+    return this.prisma.course.findFirst({
+      where: { slug, status: "PUBLISHED", deletedAt: null },
+      include: courseOutlineInclude,
+    });
+  }
+
+  findPublishedByIdWithOutline(courseId: string): Promise<CourseWithOutline | null> {
+    return this.prisma.course.findFirst({
+      where: { id: courseId, status: "PUBLISHED", deletedAt: null },
+      include: courseOutlineInclude,
     });
   }
 
@@ -84,6 +123,18 @@ export class CourseRepository {
       include: courseDetailInclude,
       orderBy: { createdAt: "asc" },
     });
+  }
+
+  /// Batched (single groupBy) rather than one count() per course — avoids
+  /// N+1 queries when building a catalogue page of enrollment counts.
+  async countEnrollmentsByCourseIds(courseIds: string[]): Promise<Map<string, number>> {
+    if (courseIds.length === 0) return new Map();
+    const grouped = await this.prisma.enrollment.groupBy({
+      by: ["courseId"],
+      where: { courseId: { in: courseIds } },
+      _count: { _all: true },
+    });
+    return new Map(grouped.map((row) => [row.courseId, row._count._all]));
   }
 
   private applyFacetValue(
@@ -157,7 +208,10 @@ export class CourseRepository {
         return [{ ratingAvg: "desc" }, { id: "asc" }];
       case "popular":
       default:
-        return [{ enrollmentCount: "desc" }, { id: "asc" }];
+        // "Popular" approximates via rating until enrollment counts are
+        // worth sorting a SQL query by (live-counted from Enrollment rows
+        // now — see CatalogService — rather than a stored, sortable column).
+        return [{ ratingAvg: "desc" }, { createdAt: "desc" }, { id: "asc" }];
     }
   }
 }

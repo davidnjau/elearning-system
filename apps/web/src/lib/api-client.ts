@@ -1,28 +1,586 @@
-import type { HealthResponse } from "@centop/contracts";
+import type {
+  ApprovalsInboxResponse,
+  AuthSessionResponse,
+  CertificateStatusResponse,
+  CourseCurriculum,
+  CourseDetail,
+  CourseListQuery,
+  CourseListResponse,
+  CourseOutline,
+  DashboardResponse,
+  EnrollResponse,
+  HealthResponse,
+  HomeResponse,
+  InstructorProfile,
+  InstructorSummary,
+  LoginRequest,
+  MeResponse,
+  NewsletterSubscribeResponse,
+  RegisterRequest,
+  StartQuizAttemptResponse,
+  StudioCourse,
+  StudioCourseInput,
+  StudioCreateCourseRequest,
+  StudioLessonPatch,
+  StudioModule,
+  StudioModulePatch,
+  StudioValidationIssue,
+  SubmitQuizAttemptResponse,
+} from "@centop/contracts";
 import { createServerFn } from "@tanstack/react-start";
 
+import { clearSessionCookie, getSessionToken, setSessionCookie } from "./session.js";
+
 /**
- * Runs server-side only (TanStack Start server function), so it can read
- * API_URL from the server process env without leaking it into the client
- * bundle, and so the web app never talks to the API directly from the
- * browser per the "web is a rendering layer only" rule.
- *
- * Only a type-only import of `@centop/contracts` is used (erased at
- * compile time, per `verbatimModuleSyntax`) — a *value* import of this
- * workspace package from any file that participates in TanStack Start's
- * route/server-fn code-splitting currently fails to resolve in a clean
- * install (pnpm-symlinked workspace packages aren't found by the splitter's
- * satellite Rolldown build). The API already validates/serializes this
- * payload via its own Zod DTO, so the web layer trusts the shared type
- * without re-validating at runtime.
+ * All server fns below follow the same rule established by fetchHealth: only
+ * `import type` from `@centop/contracts` in this file (never a value import)
+ * because this file participates in TanStack Start's route/server-fn
+ * code-splitting, and a value import of this workspace package from such a
+ * file fails to resolve in a clean install. Response shapes are trusted as
+ * typed (the API already validates/serializes via its own Zod DTOs); runtime
+ * Zod re-validation, if ever needed, happens in the calling feature hook.
  */
+
+function apiUrl(path: string): string {
+  const base = process.env.API_URL ?? "http://localhost:3001";
+  return `${base}/api/v1${path}`;
+}
+
 export const fetchHealth = createServerFn({ method: "GET" }).handler(
   async (): Promise<HealthResponse> => {
-    const apiUrl = process.env.API_URL ?? "http://localhost:3001";
-    const response = await fetch(`${apiUrl}/api/v1/health`);
+    const response = await fetch(apiUrl("/health"));
     if (!response.ok) {
       throw new Error(`Health check failed with status ${String(response.status)}`);
     }
     return (await response.json()) as HealthResponse;
   },
 );
+
+export const fetchHome = createServerFn({ method: "GET" }).handler(
+  async (): Promise<HomeResponse> => {
+    const response = await fetch(apiUrl("/home"));
+    if (!response.ok) {
+      throw new Error(`Fetching home failed with status ${String(response.status)}`);
+    }
+    return (await response.json()) as HomeResponse;
+  },
+);
+
+export const fetchCourses = createServerFn({ method: "GET" })
+  .validator((input: CourseListQuery) => input)
+  .handler(async ({ data }): Promise<CourseListResponse> => {
+    const params = new URLSearchParams();
+    // Object.entries(data)'s value type drops `| undefined` even though every field here
+    // is optional — cast so the still-necessary runtime check below type-checks correctly.
+    const entries = Object.entries(data) as [string, string | number | boolean | undefined][];
+    for (const [key, value] of entries) {
+      if (value !== undefined) params.set(key, String(value));
+    }
+    const response = await fetch(apiUrl(`/courses?${params.toString()}`));
+    if (!response.ok) {
+      throw new Error(`Fetching courses failed with status ${String(response.status)}`);
+    }
+    return (await response.json()) as CourseListResponse;
+  });
+
+export const fetchCourseDetail = createServerFn({ method: "GET" })
+  .validator((slug: string) => slug)
+  .handler(async ({ data: slug }): Promise<CourseDetail | null> => {
+    const response = await fetch(apiUrl(`/courses/${encodeURIComponent(slug)}`));
+    if (response.status === 404) return null;
+    if (!response.ok) {
+      throw new Error(`Fetching course "${slug}" failed with status ${String(response.status)}`);
+    }
+    return (await response.json()) as CourseDetail;
+  });
+
+export const fetchCourseCurriculum = createServerFn({ method: "GET" })
+  .validator((slug: string) => slug)
+  .handler(async ({ data: slug }): Promise<CourseCurriculum | null> => {
+    const response = await fetch(apiUrl(`/courses/${encodeURIComponent(slug)}/curriculum`));
+    if (response.status === 404) return null;
+    if (!response.ok) {
+      throw new Error(
+        `Fetching curriculum for "${slug}" failed with status ${String(response.status)}`,
+      );
+    }
+    return (await response.json()) as CourseCurriculum;
+  });
+
+export const fetchInstructors = createServerFn({ method: "GET" }).handler(
+  async (): Promise<InstructorSummary[]> => {
+    const response = await fetch(apiUrl("/instructors"));
+    if (!response.ok) {
+      throw new Error(`Fetching instructors failed with status ${String(response.status)}`);
+    }
+    return (await response.json()) as InstructorSummary[];
+  },
+);
+
+export const fetchInstructorDetail = createServerFn({ method: "GET" })
+  .validator((slug: string) => slug)
+  .handler(async ({ data: slug }): Promise<InstructorProfile | null> => {
+    const response = await fetch(apiUrl(`/instructors/${encodeURIComponent(slug)}`));
+    if (response.status === 404) return null;
+    if (!response.ok) {
+      throw new Error(
+        `Fetching instructor "${slug}" failed with status ${String(response.status)}`,
+      );
+    }
+    return (await response.json()) as InstructorProfile;
+  });
+
+export const subscribeToNewsletter = createServerFn({ method: "POST" })
+  .validator((email: string) => email)
+  .handler(async ({ data: email }): Promise<NewsletterSubscribeResponse> => {
+    const response = await fetch(apiUrl("/newsletter"), {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email }),
+    });
+    if (!response.ok) {
+      throw new Error(`Newsletter subscribe failed with status ${String(response.status)}`);
+    }
+    return (await response.json()) as NewsletterSubscribeResponse;
+  });
+
+// ---------------------------------------------------------------------------
+// Auth — the session cookie lives on this app's own origin (browser never
+// talks to the API directly); these handlers read/write it directly via
+// @tanstack/react-start/server and forward the raw token to the API as an
+// Authorization: Bearer header. See lib/session.ts.
+// ---------------------------------------------------------------------------
+
+function authHeader(): Record<string, string> {
+  const token = getSessionToken();
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+async function parseErrorDetail(response: Response): Promise<string | undefined> {
+  try {
+    const body = (await response.json()) as { detail?: string };
+    return body.detail;
+  } catch {
+    return undefined;
+  }
+}
+
+export const registerUser = createServerFn({ method: "POST" })
+  .validator((input: RegisterRequest) => input)
+  .handler(async ({ data }): Promise<MeResponse> => {
+    const response = await fetch(apiUrl("/auth/register"), {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    if (!response.ok) {
+      throw new Error((await parseErrorDetail(response)) ?? "Could not create your account");
+    }
+    const session = (await response.json()) as AuthSessionResponse;
+    setSessionCookie(session.token);
+    return session.user;
+  });
+
+export const loginUser = createServerFn({ method: "POST" })
+  .validator((input: LoginRequest) => input)
+  .handler(async ({ data }): Promise<MeResponse> => {
+    const response = await fetch(apiUrl("/auth/login"), {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    if (!response.ok) {
+      throw new Error((await parseErrorDetail(response)) ?? "Invalid email or password");
+    }
+    const session = (await response.json()) as AuthSessionResponse;
+    setSessionCookie(session.token);
+    return session.user;
+  });
+
+export const logoutUser = createServerFn({ method: "POST" }).handler(async (): Promise<void> => {
+  const headers = authHeader();
+  clearSessionCookie();
+  if (!headers.Authorization) return;
+  await fetch(apiUrl("/auth/logout"), { method: "POST", headers });
+});
+
+export const fetchMe = createServerFn({ method: "GET" }).handler(
+  async (): Promise<MeResponse | null> => {
+    const headers = authHeader();
+    if (!headers.Authorization) return null;
+
+    const response = await fetch(apiUrl("/auth/me"), { headers });
+    if (!response.ok) {
+      if (response.status === 401) clearSessionCookie();
+      return null;
+    }
+    return (await response.json()) as MeResponse;
+  },
+);
+
+// ---------------------------------------------------------------------------
+// Instructor studio (course builder) — all guarded, instructor-only on the API.
+// ---------------------------------------------------------------------------
+
+export const fetchStudioCourses = createServerFn({ method: "GET" }).handler(
+  async (): Promise<StudioCourse[]> => {
+    const response = await fetch(apiUrl("/studio/courses"), { headers: authHeader() });
+    if (!response.ok) {
+      throw new Error(`Fetching drafts failed with status ${String(response.status)}`);
+    }
+    return (await response.json()) as StudioCourse[];
+  },
+);
+
+export const fetchStudioCourse = createServerFn({ method: "GET" })
+  .validator((id: string) => id)
+  .handler(async ({ data: id }): Promise<StudioCourse | null> => {
+    const response = await fetch(apiUrl(`/studio/courses/${encodeURIComponent(id)}`), {
+      headers: authHeader(),
+    });
+    if (response.status === 404) return null;
+    if (!response.ok) {
+      throw new Error(`Fetching draft "${id}" failed with status ${String(response.status)}`);
+    }
+    return (await response.json()) as StudioCourse;
+  });
+
+export const createStudioCourse = createServerFn({ method: "POST" })
+  .validator((input: StudioCreateCourseRequest) => input)
+  .handler(async ({ data }): Promise<StudioCourse> => {
+    const response = await fetch(apiUrl("/studio/courses"), {
+      method: "POST",
+      headers: { "content-type": "application/json", ...authHeader() },
+      body: JSON.stringify(data),
+    });
+    if (!response.ok) {
+      throw new Error((await parseErrorDetail(response)) ?? "Could not create the course");
+    }
+    return (await response.json()) as StudioCourse;
+  });
+
+export const updateStudioCurriculum = createServerFn({ method: "POST" })
+  .validator((input: { id: string; modules: StudioModule[] }) => input)
+  .handler(async ({ data }): Promise<StudioCourse> => {
+    const response = await fetch(
+      apiUrl(`/studio/courses/${encodeURIComponent(data.id)}/curriculum`),
+      {
+        method: "PUT",
+        headers: { "content-type": "application/json", ...authHeader() },
+        body: JSON.stringify({ modules: data.modules }),
+      },
+    );
+    if (!response.ok) {
+      throw new Error((await parseErrorDetail(response)) ?? "Could not save the curriculum");
+    }
+    return (await response.json()) as StudioCourse;
+  });
+
+export const updateStudioSettings = createServerFn({ method: "POST" })
+  .validator((input: { id: string } & StudioCourseInput) => input)
+  .handler(async ({ data }): Promise<StudioCourse> => {
+    const { id, ...settings } = data;
+    const response = await fetch(apiUrl(`/studio/courses/${encodeURIComponent(id)}/settings`), {
+      method: "PATCH",
+      headers: { "content-type": "application/json", ...authHeader() },
+      body: JSON.stringify(settings),
+    });
+    if (!response.ok) {
+      throw new Error((await parseErrorDetail(response)) ?? "Could not save course settings");
+    }
+    return (await response.json()) as StudioCourse;
+  });
+
+export const publishStudioCourse = createServerFn({ method: "POST" })
+  .validator((id: string) => id)
+  .handler(async ({ data: id }): Promise<StudioCourse> => {
+    const response = await fetch(apiUrl(`/studio/courses/${encodeURIComponent(id)}/publish`), {
+      method: "POST",
+      headers: authHeader(),
+    });
+    if (!response.ok) {
+      throw new Error((await parseErrorDetail(response)) ?? "Could not publish the course");
+    }
+    return (await response.json()) as StudioCourse;
+  });
+
+export const discardStudioCourse = createServerFn({ method: "POST" })
+  .validator((id: string) => id)
+  .handler(async ({ data: id }): Promise<void> => {
+    const response = await fetch(apiUrl(`/studio/courses/${encodeURIComponent(id)}`), {
+      method: "DELETE",
+      headers: authHeader(),
+    });
+    if (!response.ok) {
+      throw new Error((await parseErrorDetail(response)) ?? "Could not discard the draft");
+    }
+  });
+
+// ---------------------------------------------------------------------------
+// Learner enrollment, course player progress, dashboard.
+// ---------------------------------------------------------------------------
+
+export const enrollInCourse = createServerFn({ method: "POST" })
+  .validator((slug: string) => slug)
+  .handler(async ({ data: slug }): Promise<EnrollResponse> => {
+    const response = await fetch(apiUrl(`/courses/${encodeURIComponent(slug)}/enroll`), {
+      method: "POST",
+      headers: authHeader(),
+    });
+    if (!response.ok) {
+      throw new Error((await parseErrorDetail(response)) ?? "Could not enroll in this course");
+    }
+    return (await response.json()) as EnrollResponse;
+  });
+
+export const fetchCourseOutline = createServerFn({ method: "GET" })
+  .validator((slug: string) => slug)
+  .handler(async ({ data: slug }): Promise<CourseOutline> => {
+    const response = await fetch(apiUrl(`/learn/${encodeURIComponent(slug)}/outline`), {
+      headers: authHeader(),
+    });
+    if (!response.ok) {
+      throw new Error(
+        `Fetching outline for "${slug}" failed with status ${String(response.status)}`,
+      );
+    }
+    return (await response.json()) as CourseOutline;
+  });
+
+export const completeLesson = createServerFn({ method: "POST" })
+  .validator((lessonId: string) => lessonId)
+  .handler(async ({ data: lessonId }): Promise<void> => {
+    const response = await fetch(apiUrl(`/lessons/${encodeURIComponent(lessonId)}/complete`), {
+      method: "POST",
+      headers: authHeader(),
+    });
+    if (!response.ok) {
+      throw new Error((await parseErrorDetail(response)) ?? "Could not save your progress");
+    }
+  });
+
+export const saveLessonNote = createServerFn({ method: "POST" })
+  .validator((input: { lessonId: string; note: string }) => input)
+  .handler(async ({ data }): Promise<void> => {
+    const response = await fetch(apiUrl(`/lessons/${encodeURIComponent(data.lessonId)}/note`), {
+      method: "PUT",
+      headers: { "content-type": "application/json", ...authHeader() },
+      body: JSON.stringify({ note: data.note }),
+    });
+    if (!response.ok) {
+      throw new Error((await parseErrorDetail(response)) ?? "Could not save your note");
+    }
+  });
+
+export const fetchDashboard = createServerFn({ method: "GET" }).handler(
+  async (): Promise<DashboardResponse> => {
+    const response = await fetch(apiUrl("/me/dashboard"), { headers: authHeader() });
+    if (!response.ok) {
+      throw new Error(`Fetching dashboard failed with status ${String(response.status)}`);
+    }
+    return (await response.json()) as DashboardResponse;
+  },
+);
+
+// ---------------------------------------------------------------------------
+// Studio — per-item saves, validation, approvals inbox.
+// ---------------------------------------------------------------------------
+
+export const updateStudioLesson = createServerFn({ method: "POST" })
+  .validator((input: { courseId: string; lessonId: string; lesson: StudioLessonPatch }) => input)
+  .handler(async ({ data }): Promise<StudioCourse> => {
+    const response = await fetch(
+      apiUrl(
+        `/studio/courses/${encodeURIComponent(data.courseId)}/lessons/${encodeURIComponent(data.lessonId)}`,
+      ),
+      {
+        method: "PATCH",
+        headers: { "content-type": "application/json", ...authHeader() },
+        body: JSON.stringify(data.lesson),
+      },
+    );
+    if (!response.ok) {
+      throw new Error((await parseErrorDetail(response)) ?? "Could not save the lesson");
+    }
+    return (await response.json()) as StudioCourse;
+  });
+
+export const updateStudioModule = createServerFn({ method: "POST" })
+  .validator(
+    (input: { courseId: string; moduleId: string; courseModule: StudioModulePatch }) => input,
+  )
+  .handler(async ({ data }): Promise<StudioCourse> => {
+    const response = await fetch(
+      apiUrl(
+        `/studio/courses/${encodeURIComponent(data.courseId)}/modules/${encodeURIComponent(data.moduleId)}`,
+      ),
+      {
+        method: "PATCH",
+        headers: { "content-type": "application/json", ...authHeader() },
+        body: JSON.stringify(data.courseModule),
+      },
+    );
+    if (!response.ok) {
+      throw new Error((await parseErrorDetail(response)) ?? "Could not save the module");
+    }
+    return (await response.json()) as StudioCourse;
+  });
+
+export const fetchStudioValidation = createServerFn({ method: "GET" })
+  .validator((courseId: string) => courseId)
+  .handler(async ({ data: courseId }): Promise<StudioValidationIssue[]> => {
+    const response = await fetch(
+      apiUrl(`/studio/courses/${encodeURIComponent(courseId)}/validation`),
+      {
+        headers: authHeader(),
+      },
+    );
+    if (!response.ok) {
+      throw new Error(`Fetching validation failed with status ${String(response.status)}`);
+    }
+    return (await response.json()) as StudioValidationIssue[];
+  });
+
+export const fetchApprovalsInbox = createServerFn({ method: "GET" }).handler(
+  async (): Promise<ApprovalsInboxResponse> => {
+    const response = await fetch(apiUrl("/studio/approvals"), { headers: authHeader() });
+    if (!response.ok) {
+      throw new Error(`Fetching approvals failed with status ${String(response.status)}`);
+    }
+    return (await response.json()) as ApprovalsInboxResponse;
+  },
+);
+
+export const decideUnlockRequest = createServerFn({ method: "POST" })
+  .validator((input: { id: string; decision: "approve" | "reject"; note?: string }) => input)
+  .handler(async ({ data }): Promise<void> => {
+    const response = await fetch(
+      apiUrl(`/studio/approvals/unlock/${encodeURIComponent(data.id)}/${data.decision}`),
+      {
+        method: "POST",
+        headers: { "content-type": "application/json", ...authHeader() },
+        body: JSON.stringify({ note: data.note }),
+      },
+    );
+    if (!response.ok) {
+      throw new Error((await parseErrorDetail(response)) ?? "Could not record your decision");
+    }
+  });
+
+export const decideCertificateRequest = createServerFn({ method: "POST" })
+  .validator((input: { id: string; decision: "approve" | "reject"; note?: string }) => input)
+  .handler(async ({ data }): Promise<void> => {
+    const response = await fetch(
+      apiUrl(`/studio/approvals/certificate/${encodeURIComponent(data.id)}/${data.decision}`),
+      {
+        method: "POST",
+        headers: { "content-type": "application/json", ...authHeader() },
+        body: JSON.stringify({ note: data.note }),
+      },
+    );
+    if (!response.ok) {
+      throw new Error((await parseErrorDetail(response)) ?? "Could not record your decision");
+    }
+  });
+
+export const bulkApproveUnlock = createServerFn({ method: "POST" })
+  .validator((ids: string[]) => ids)
+  .handler(async ({ data: ids }): Promise<{ approved: number }> => {
+    const response = await fetch(apiUrl("/studio/approvals/unlock/approve-bulk"), {
+      method: "POST",
+      headers: { "content-type": "application/json", ...authHeader() },
+      body: JSON.stringify({ ids }),
+    });
+    if (!response.ok) {
+      throw new Error((await parseErrorDetail(response)) ?? "Could not approve these requests");
+    }
+    return (await response.json()) as { approved: number };
+  });
+
+export const bulkApproveCertificate = createServerFn({ method: "POST" })
+  .validator((ids: string[]) => ids)
+  .handler(async ({ data: ids }): Promise<{ approved: number }> => {
+    const response = await fetch(apiUrl("/studio/approvals/certificate/approve-bulk"), {
+      method: "POST",
+      headers: { "content-type": "application/json", ...authHeader() },
+      body: JSON.stringify({ ids }),
+    });
+    if (!response.ok) {
+      throw new Error((await parseErrorDetail(response)) ?? "Could not approve these requests");
+    }
+    return (await response.json()) as { approved: number };
+  });
+
+// ---------------------------------------------------------------------------
+// Quizzes, gate unlock requests, certificate requests (learner-facing).
+// ---------------------------------------------------------------------------
+
+export const startQuizAttempt = createServerFn({ method: "POST" })
+  .validator((quizId: string) => quizId)
+  .handler(async ({ data: quizId }): Promise<StartQuizAttemptResponse> => {
+    const response = await fetch(apiUrl(`/quizzes/${encodeURIComponent(quizId)}/attempts`), {
+      method: "POST",
+      headers: authHeader(),
+    });
+    if (!response.ok) {
+      throw new Error((await parseErrorDetail(response)) ?? "Could not start the quiz");
+    }
+    return (await response.json()) as StartQuizAttemptResponse;
+  });
+
+export const submitQuizAttempt = createServerFn({ method: "POST" })
+  .validator((input: { attemptId: string; answers: Record<string, string[]> }) => input)
+  .handler(async ({ data }): Promise<SubmitQuizAttemptResponse> => {
+    const response = await fetch(apiUrl(`/attempts/${encodeURIComponent(data.attemptId)}/submit`), {
+      method: "POST",
+      headers: { "content-type": "application/json", ...authHeader() },
+      body: JSON.stringify({ answers: data.answers }),
+    });
+    if (!response.ok) {
+      throw new Error((await parseErrorDetail(response)) ?? "Could not submit the quiz");
+    }
+    return (await response.json()) as SubmitQuizAttemptResponse;
+  });
+
+export const requestGateUnlock = createServerFn({ method: "POST" })
+  .validator((input: { gateId: string; message?: string }) => input)
+  .handler(async ({ data }): Promise<void> => {
+    const response = await fetch(apiUrl(`/gates/${encodeURIComponent(data.gateId)}/requests`), {
+      method: "POST",
+      headers: { "content-type": "application/json", ...authHeader() },
+      body: JSON.stringify({ message: data.message }),
+    });
+    if (!response.ok) {
+      throw new Error((await parseErrorDetail(response)) ?? "Could not send your request");
+    }
+  });
+
+export const requestCertificate = createServerFn({ method: "POST" })
+  .validator((slug: string) => slug)
+  .handler(async ({ data: slug }): Promise<void> => {
+    const response = await fetch(
+      apiUrl(`/courses/${encodeURIComponent(slug)}/certificate-request`),
+      {
+        method: "POST",
+        headers: authHeader(),
+      },
+    );
+    if (!response.ok) {
+      throw new Error((await parseErrorDetail(response)) ?? "Could not send your request");
+    }
+  });
+
+export const fetchCertificateStatus = createServerFn({ method: "GET" })
+  .validator((slug: string) => slug)
+  .handler(async ({ data: slug }): Promise<CertificateStatusResponse> => {
+    const response = await fetch(
+      apiUrl(`/courses/${encodeURIComponent(slug)}/certificate-status`),
+      {
+        headers: authHeader(),
+      },
+    );
+    if (!response.ok) {
+      throw new Error(`Fetching certificate status failed with status ${String(response.status)}`);
+    }
+    return (await response.json()) as CertificateStatusResponse;
+  });

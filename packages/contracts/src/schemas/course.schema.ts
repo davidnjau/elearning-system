@@ -1,8 +1,20 @@
 import { z } from "zod";
 
 export const CourseLevelSchema = z.enum(["INTRODUCTORY", "INTERMEDIATE", "ADVANCED"]);
+export type CourseLevel = z.infer<typeof CourseLevelSchema>;
 export const CourseFormatSchema = z.enum(["SELF_PACED", "LIVE", "HYBRID"]);
+export type CourseFormat = z.infer<typeof CourseFormatSchema>;
+export const CourseStatusSchema = z.enum([
+  "DRAFT",
+  "IN_REVIEW",
+  "CHANGES_REQUESTED",
+  "PUBLISHED",
+  "ARCHIVED",
+  "DEACTIVATED",
+]);
+export type CourseStatus = z.infer<typeof CourseStatusSchema>;
 export const CertificateModeSchema = z.enum(["AUTO", "INSTRUCTOR_APPROVAL", "NONE"]);
+export type CertificateMode = z.infer<typeof CertificateModeSchema>;
 export const LessonTypeSchema = z.enum([
   "VIDEO",
   "AUDIO",
@@ -12,6 +24,7 @@ export const LessonTypeSchema = z.enum([
   "FIELD_TASK",
   "LIVE",
 ]);
+export type LessonType = z.infer<typeof LessonTypeSchema>;
 
 const CourseInstructorRefSchema = z.object({
   name: z.string(),
@@ -38,10 +51,16 @@ export const CourseSummarySchema = z.object({
   isFree: z.boolean(),
   durationMinutes: z.number().int(),
   lessonCount: z.number().int(),
+  moduleCount: z.number().int(),
   instructor: CourseInstructorRefSchema,
   ratingAvg: z.number(),
   ratingCount: z.number().int(),
   enrollmentCount: z.number().int(),
+  /// Real per-course total weeks (restores the prototype's dropped
+  /// duration/durationHours fields) — null for courses seeded before B9's
+  /// data fix or instructor-created drafts that haven't set it.
+  durationWeeks: z.number().int().nullable(),
+  capstoneProject: z.string().nullable(),
 });
 
 export type CourseSummary = z.infer<typeof CourseSummarySchema>;

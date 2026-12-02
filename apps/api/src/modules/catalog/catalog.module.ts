@@ -8,6 +8,6 @@ import { CatalogService } from "./services/catalog.service.js";
 @Module({
   controllers: [CatalogController],
   providers: [CatalogService, CourseRepository, CategoryRepository],
-  exports: [CatalogService],
+  exports: [CatalogService, CategoryRepository, CourseRepository],
 })
 export class CatalogModule {}

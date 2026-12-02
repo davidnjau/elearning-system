@@ -4,10 +4,13 @@ import { LoggerModule } from "nestjs-pino";
 import { ZodValidationPipe } from "nestjs-zod";
 
 import { pinoConfig } from "./common/logger/pino.config.js";
+import { AuthModule } from "./modules/auth/auth.module.js";
 import { CatalogModule } from "./modules/catalog/catalog.module.js";
 import { ContentModule } from "./modules/content/content.module.js";
 import { HealthModule } from "./modules/health/health.module.js";
 import { InstructorsModule } from "./modules/instructors/instructors.module.js";
+import { LearningModule } from "./modules/learning/learning.module.js";
+import { StudioModule } from "./modules/studio/studio.module.js";
 import { PrismaModule } from "./prisma/prisma.module.js";
 
 @Module({
@@ -15,9 +18,12 @@ import { PrismaModule } from "./prisma/prisma.module.js";
     LoggerModule.forRoot(pinoConfig),
     PrismaModule,
     HealthModule,
+    AuthModule,
     CatalogModule,
     InstructorsModule,
     ContentModule,
+    StudioModule,
+    LearningModule,
   ],
   providers: [{ provide: APP_PIPE, useClass: ZodValidationPipe }],
 })
