@@ -49,6 +49,7 @@ export function QuizQuestionsInline({
   onChange: (quiz: BuilderQuiz) => void;
 }) {
   const safeQuiz = quiz ?? createDefaultQuiz();
+  const totalWeight = safeQuiz.questions.reduce((sum, question) => sum + question.points, 0);
 
   function updateQuestion(index: number, patch: Partial<Question>) {
     onChange({
@@ -63,22 +64,62 @@ export function QuizQuestionsInline({
     <div className="quiz-builder">
       <div className="quiz-builder-heading">
         <div>
-          <strong>Questions ({safeQuiz.questions.length})</strong>
-          <p>
-            Every question needs at least 2 options (for single/multiple choice) and a correct
-            answer.
-          </p>
+          <span className="eyebrow">Quiz</span>
+          <strong>Questions</strong>
         </div>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            onChange({ ...safeQuiz, questions: [...safeQuiz.questions, createQuestion()] });
+          }}
+        >
+          <Plus size={14} /> Add question
+        </Button>
+      </div>
+
+      <div className="quiz-builder-meta">
+        <label className="builder-field">
+          Quiz passmark (%)
+          <NumericInput
+            ariaLabel="Quiz passmark percentage"
+            value={safeQuiz.passMarkPct}
+            min={1}
+            max={100}
+            onChange={(value) => {
+              onChange({ ...safeQuiz, passMarkPct: value ?? 70 });
+            }}
+          />
+        </label>
+        <span className="quiz-builder-total-weight">
+          Total weight <strong>{totalWeight}</strong>
+        </span>
       </div>
 
       {safeQuiz.questions.map((question, questionIndex) => (
         <article className="quiz-question" key={question.id ?? questionIndex}>
           <div className="quiz-question-topline">
-            <span>Question {questionIndex + 1}</span>
+            <span className="quiz-question-badge">Q{questionIndex + 1}</span>
+            <div className="quiz-question-type-pills" role="group" aria-label="Question type">
+              {QUESTION_TYPES.map((type) => (
+                <button
+                  key={type.value}
+                  type="button"
+                  className={question.type === type.value ? "is-active" : undefined}
+                  onClick={() => {
+                    updateQuestion(questionIndex, {
+                      type: type.value,
+                      correct: normalizeCorrect(question, type.value),
+                    });
+                  }}
+                >
+                  {type.label}
+                </button>
+              ))}
+            </div>
             <button
               type="button"
-              aria-label={`Remove question ${String(questionIndex + 1)}`}
-              title="Remove question"
+              className="quiz-question-delete"
               onClick={() => {
                 onChange({
                   ...safeQuiz,
@@ -86,40 +127,36 @@ export function QuizQuestionsInline({
                 });
               }}
             >
-              <Trash2 size={15} />
+              <Trash2 size={14} /> Delete
             </button>
           </div>
 
           <label className="builder-field">
-            Prompt
-            <input
+            Question weight
+            <NumericInput
+              ariaLabel={`Question ${String(questionIndex + 1)} weight`}
+              value={question.points}
+              min={1}
+              onChange={(value) => {
+                updateQuestion(questionIndex, { points: value ?? 1 });
+              }}
+            />
+            <span className="quiz-question-weight-pct">
+              {totalWeight > 0 ? Math.round((question.points / totalWeight) * 100) : 0}% of quiz
+            </span>
+          </label>
+
+          <label className="builder-field">
+            Question
+            <textarea
+              rows={2}
               aria-label={`${ariaLabelPrefix} — question ${String(questionIndex + 1)} prompt`}
               value={question.prompt}
               onChange={(event) => {
                 updateQuestion(questionIndex, { prompt: event.target.value });
               }}
+              placeholder="Write your question"
             />
-          </label>
-
-          <label className="builder-field">
-            Type
-            <select
-              className="builder-select"
-              value={question.type}
-              onChange={(event) => {
-                const nextType = event.target.value as Question["type"];
-                updateQuestion(questionIndex, {
-                  type: nextType,
-                  correct: normalizeCorrect(question, nextType),
-                });
-              }}
-            >
-              {QUESTION_TYPES.map((type) => (
-                <option key={type.value} value={type.value}>
-                  {type.label}
-                </option>
-              ))}
-            </select>
           </label>
 
           {question.type === "SHORT_TEXT" ? (
@@ -155,6 +192,12 @@ export function QuizQuestionsInline({
             </div>
           ) : (
             <div className="quiz-options">
+              <div className="quiz-options-heading">
+                <span className="eyebrow">Answers</span>
+                <span className="feature-note">
+                  Select the {question.type === "MULTI" ? "correct answers" : "one correct answer"}
+                </span>
+              </div>
               {question.options.map((option, optionIndex) => (
                 <div className="quiz-option" key={option.id}>
                   {question.type === "MULTI" ? (
@@ -219,28 +262,15 @@ export function QuizQuestionsInline({
             </div>
           )}
 
-          <div className="builder-lesson-fields">
-            <label className="builder-field builder-duration">
-              Points
-              <NumericInput
-                ariaLabel={`Question ${String(questionIndex + 1)} points`}
-                value={question.points}
-                min={1}
-                onChange={(value) => {
-                  updateQuestion(questionIndex, { points: value ?? 1 });
-                }}
-              />
-            </label>
-            <label className="builder-field builder-lesson-title">
-              Explanation (optional)
-              <input
-                value={question.explanation ?? ""}
-                onChange={(event) => {
-                  updateQuestion(questionIndex, { explanation: event.target.value || null });
-                }}
-              />
-            </label>
-          </div>
+          <label className="builder-field">
+            Explanation (optional)
+            <input
+              value={question.explanation ?? ""}
+              onChange={(event) => {
+                updateQuestion(questionIndex, { explanation: event.target.value || null });
+              }}
+            />
+          </label>
         </article>
       ))}
 

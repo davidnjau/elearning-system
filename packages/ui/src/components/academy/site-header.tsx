@@ -21,6 +21,7 @@ export interface HeaderUser {
 
 const NAV_LINKS: MobileNavLink[] = [
   { to: "/courses", label: "Explore courses" },
+  { href: "/#how", label: "How it works" },
   { to: "/instructors", label: "Instructors" },
 ];
 
@@ -43,11 +44,17 @@ export function SiteHeader({
           </span>
         </Link>
         <nav className="desktop-nav" aria-label="Main navigation">
-          {NAV_LINKS.map((link) => (
-            <Link key={link.to} to={link.to}>
-              {link.label}
-            </Link>
-          ))}
+          {NAV_LINKS.map((link) =>
+            "href" in link ? (
+              <a key={link.href} href={link.href}>
+                {link.label}
+              </a>
+            ) : (
+              <Link key={link.to} to={link.to}>
+                {link.label}
+              </Link>
+            ),
+          )}
         </nav>
         <div className="header-actions">
           {user ? (

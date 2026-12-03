@@ -350,7 +350,6 @@ model Quiz {
   lesson    Lesson        @relation(fields: [lessonId], references: [id], onDelete: Cascade)
   questions Question[]
   attempts  QuizAttempt[]
-  gates     Gate[]
 }
 
 model Question {
@@ -400,22 +399,23 @@ model QuizAttempt {
 /// Exactly one of moduleId/lessonId is set, matching targetType — enforced
 /// in the service layer (no portable multi-column CHECK constraint added
 /// here, consistent with the rest of this schema).
+/// QUIZ_PASS gates no longer carry a direct quizId — which quiz(zes) must be
+/// passed is resolved implicitly by position at evaluation time (nearest
+/// preceding quiz lesson for a lesson gate; every quiz lesson in the
+/// previous module for a module gate). This avoids a FK that would go stale
+/// every time replaceCurriculum deletes and recreates Quiz rows.
 model Gate {
-  id          String         @id @default(uuid(7))
-  targetType  GateTargetType
-  moduleId    String?
-  lessonId    String?
-  type        GateType
-  quizId      String?
-  minScorePct Int?
-  learnerNote String?
-  position    Int
-  createdAt   DateTime       @default(now())
-  updatedAt   DateTime       @updatedAt
+  id         String         @id @default(uuid(7))
+  targetType GateTargetType
+  moduleId   String?
+  lessonId   String?
+  type       GateType
+  position   Int
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
 
   module         Module?         @relation(fields: [moduleId], references: [id], onDelete: Cascade)
   lesson         Lesson?         @relation(fields: [lessonId], references: [id], onDelete: Cascade)
-  quiz           Quiz?           @relation(fields: [quizId], references: [id])
   unlockRequests UnlockRequest[]
 
   @@index([moduleId])

@@ -1,73 +1,36 @@
-import { Button } from "@centop/ui";
-import { Plus } from "lucide-react";
-import { useState } from "react";
+import { FileText, HelpCircle, Video, Wrench } from "lucide-react";
 
 import {
   createDefaultLesson,
-  createDefaultQuiz,
   type BuilderLesson,
   type BuilderLessonType,
 } from "../builder-state.js";
 
-const LESSON_TYPES: { value: BuilderLessonType; label: string }[] = [
-  { value: "VIDEO", label: "Video" },
-  { value: "READING", label: "Reading" },
-  { value: "ASSIGNMENT", label: "Activity" },
-  { value: "QUIZ", label: "Quiz" },
+const QUICK_ADD_TILES: { value: BuilderLessonType; label: string; icon: typeof Video }[] = [
+  { value: "VIDEO", label: "Video", icon: Video },
+  { value: "READING", label: "Article", icon: FileText },
+  { value: "QUIZ", label: "Quiz", icon: HelpCircle },
+  { value: "ASSIGNMENT", label: "Practical Task", icon: Wrench },
 ];
 
-export function QuickAddLesson({ onAdd }: { onAdd: (lesson: BuilderLesson) => void }) {
-  const [title, setTitle] = useState("");
-  const [type, setType] = useState<BuilderLessonType>("VIDEO");
-
-  function submit() {
-    onAdd({
-      ...createDefaultLesson(),
-      title: title.trim(),
-      type,
-      quiz: type === "QUIZ" ? createDefaultQuiz() : null,
-    });
-    setTitle("");
-    setType("VIDEO");
-  }
-
+/// Creates the module's first lesson with the chosen content type active in
+/// one click — only shown while a module has zero lessons.
+export function QuickAddLessonTiles({ onAdd }: { onAdd: (lesson: BuilderLesson) => void }) {
   return (
-    <div className="builder-lesson-fields">
-      <label className="builder-field builder-lesson-title">
-        Lesson title
-        <input
-          value={title}
-          placeholder="Quick-add a lesson…"
-          onChange={(event) => {
-            setTitle(event.target.value);
-          }}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && title.trim().length > 0) {
-              event.preventDefault();
-              submit();
-            }
-          }}
-        />
-      </label>
-      <label className="builder-field">
-        Type
-        <select
-          className="builder-select"
-          value={type}
-          onChange={(event) => {
-            setType(event.target.value as BuilderLessonType);
+    <div className="quick-add-tiles" role="group" aria-label="Add the first lesson">
+      {QUICK_ADD_TILES.map((tile) => (
+        <button
+          key={tile.value}
+          type="button"
+          className="quick-add-tile"
+          onClick={() => {
+            onAdd({ ...createDefaultLesson(), type: tile.value });
           }}
         >
-          {LESSON_TYPES.map((lessonType) => (
-            <option key={lessonType.value} value={lessonType.value}>
-              {lessonType.label}
-            </option>
-          ))}
-        </select>
-      </label>
-      <Button variant="outline" disabled={title.trim().length === 0} onClick={submit}>
-        <Plus size={14} /> Add
-      </Button>
+          <tile.icon size={22} />
+          {tile.label}
+        </button>
+      ))}
     </div>
   );
 }

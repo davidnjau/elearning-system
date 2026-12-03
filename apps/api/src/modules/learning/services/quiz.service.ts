@@ -215,7 +215,15 @@ export class QuizService {
 
     const { lessonEvaluations } = await this.gateService.evaluateCourse(
       enrollment,
-      modules,
+      modules.map((module) => ({
+        id: module.id,
+        lessons: module.lessons.map((lesson) => ({
+          id: lesson.id,
+          isRequired: lesson.isRequired,
+          type: lesson.type,
+          quizId: lesson.quiz?.id ?? null,
+        })),
+      })),
       completedLessonIds,
     );
     const evaluation = lessonEvaluations.get(lessonId);

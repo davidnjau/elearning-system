@@ -6,7 +6,7 @@ import { InstructorsService } from "../../instructors/services/instructors.servi
 import { ArticleRepository } from "../repositories/article.repository.js";
 import { StatsRepository } from "../repositories/stats.repository.js";
 
-const FEATURED_COURSE_LIMIT = 3;
+const FEATURED_COURSE_LIMIT = 8;
 const FEATURED_INSTRUCTOR_LIMIT = 3;
 const LATEST_ARTICLE_LIMIT = 3;
 

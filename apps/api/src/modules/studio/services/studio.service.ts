@@ -2,6 +2,7 @@ import type {
   StudioCourse,
   StudioCourseInput,
   StudioCreateCourseRequest,
+  StudioLessonContent,
   StudioLessonPatch,
   StudioModule,
   StudioModulePatch,
@@ -19,11 +20,7 @@ import type { StudioCourseRecord } from "../repositories/studio-course.repositor
 import { StudioCourseRepository } from "../repositories/studio-course.repository.js";
 
 function toGateDrafts(gates: StudioModule["gates"]): GateDraft[] {
-  return gates.map((gate) => ({
-    type: gate.type,
-    quizId: gate.quizId ?? null,
-    minScorePct: gate.minScorePct ?? null,
-  }));
+  return gates.map((gate) => ({ type: gate.type }));
 }
 
 function toCurriculumValidationInput(
@@ -261,20 +258,6 @@ export class StudioService {
       0,
     );
 
-    // Gate.quizId is stored as the real Quiz row id (a genuine DB FK), but
-    // everywhere else in this contract — the save payload, validateCurriculum
-    // — quizId means "the id of the lesson that hosts the quiz". Translate
-    // back here so a GET response stays consistent with what was PUT/POSTed.
-    const lessonIdByQuizId = new Map(
-      modules.flatMap((courseModule) =>
-        courseModule.lessons.flatMap((lesson) =>
-          lesson.quiz ? [[lesson.quiz.id, lesson.id] as const] : [],
-        ),
-      ),
-    );
-    const toExternalQuizId = (quizId: string | null): string | null =>
-      quizId ? (lessonIdByQuizId.get(quizId) ?? quizId) : null;
-
     return {
       id: course.id,
       title: course.title,
@@ -292,13 +275,9 @@ export class StudioService {
         gates: courseModule.gates.map((gate) => ({
           id: gate.id,
           type: gate.type,
-          quizId: toExternalQuizId(gate.quizId),
-          minScorePct: gate.minScorePct,
-          learnerNote: gate.learnerNote,
           position: gate.position,
         })),
         lessons: courseModule.lessons.map((lesson) => {
-          const content = lesson.content as { body?: string };
           return {
             id: lesson.id,
             title: lesson.title,
@@ -307,7 +286,7 @@ export class StudioService {
             position: lesson.position,
             isPreview: lesson.isPreview,
             isRequired: lesson.isRequired,
-            content: content.body ?? "",
+            content: lesson.content as StudioLessonContent,
             quiz: lesson.quiz
               ? {
                   id: lesson.quiz.id,
@@ -334,9 +313,6 @@ export class StudioService {
             gates: lesson.gates.map((gate) => ({
               id: gate.id,
               type: gate.type,
-              quizId: toExternalQuizId(gate.quizId),
-              minScorePct: gate.minScorePct,
-              learnerNote: gate.learnerNote,
               position: gate.position,
             })),
           };

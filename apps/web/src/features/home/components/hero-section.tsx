@@ -1,91 +1,144 @@
-import type { InstructorSummary } from "@centop/contracts";
+import type { ArticleSummary, CourseSummary } from "@centop/contracts";
 import { Button } from "@centop/ui";
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, ArrowUpRight, Sprout } from "lucide-react";
+import { ArrowRight, Award, BookOpen, Sparkles, Sprout, UsersRound } from "lucide-react";
 
-function initials(name: string): string {
-  return name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part.charAt(0).toUpperCase())
-    .join("");
+import { formatDuration } from "../../../lib/format-duration.js";
+
+function formatPrice(course: CourseSummary): string {
+  if (course.isFree) return "Free course";
+  return `KSh ${(course.priceMinor / 100).toLocaleString("en-KE")}`;
 }
 
-export function HeroSection({ featuredInstructors }: { featuredInstructors: InstructorSummary[] }) {
-  const shown = featuredInstructors.slice(0, 3);
-  const hasMore = featuredInstructors.length > shown.length;
+const CHIP_TONE: Record<string, string> = {
+  agriculture: "lp-tone-sage",
+  "business-skills": "lp-tone-peach",
+  sustainability: "lp-tone-sky",
+};
+
+/// Each of the 3 floating cards flips between two faces, all grounded in
+/// real data — see the home-page rebuild plan's card-mapping decision.
+export function HeroSection({
+  featuredCourses,
+  latestArticles,
+}: {
+  featuredCourses: CourseSummary[];
+  latestArticles: ArticleSummary[];
+}) {
+  const [c1, c2, c3, c4, c5] = featuredCourses;
+  const [article] = latestArticles;
 
   return (
-    <section className="home-hero wrap">
-      <div className="hero-copy">
-        <div className="hero-eyebrow">
-          <span className="eyebrow-spark">✳</span> A learning home for changemakers
+    <section className="lp-hero wrap">
+      <div className="lp-blob lp-blob-a" aria-hidden="true" />
+      <div className="lp-blob lp-blob-b" aria-hidden="true" />
+      <div className="lp-hero-copy">
+        <div className="lp-hero-eyebrow">
+          <span className="lp-hero-dot" aria-hidden="true" />
+          Online courses for changemakers across Africa
         </div>
         <h1>
-          Good ideas
-          <br />
-          grow <em>everywhere.</em>
+          Learn practical skills that <em>grow</em> farms, businesses and communities.
         </h1>
-        <p className="hero-description">
-          Practical learning for people shaping a more sustainable, thriving Africa.
+        <p className="lp-hero-description">
+          Centop Academy offers short, hands-on courses taught by people who do the work — learn at
+          your own pace and earn a certificate.
         </p>
-        <div className="hero-actions">
-          <Button size="lg" className="hero-primary" asChild>
+        <div className="lp-hero-actions">
+          <Button size="lg" className="lp-btn-primary" asChild>
             <Link to="/courses">
-              Explore courses <ArrowRight size={17} />
+              Browse courses <ArrowRight size={17} />
             </Link>
           </Button>
-          <a className="hero-secondary" href="#our-story">
-            <span className="play-circle">
-              <ArrowRight size={14} />
-            </span>{" "}
-            Get to know us
+          <a className="lp-btn-outline" href="#how">
+            How it works
           </a>
         </div>
-        <div className="hero-social">
-          <div className="avatar-stack" aria-hidden="true">
-            {shown.map((instructor) => (
-              <span key={instructor.slug}>{initials(instructor.name)}</span>
-            ))}
-            {hasMore && <span>+</span>}
-          </div>
-          <div>
-            <strong>Made for people making a difference</strong>
-            <span>Thoughtful learning. Rooted in real life.</span>
-          </div>
-        </div>
       </div>
-      <div className="hero-visual">
-        <div className="hero-photo-frame">
-          <img
-            src="/images/hero/academy-workshop.svg"
-            alt="A facilitator shares ideas with colleagues at a community learning workshop."
-            width={1536}
-            height={1024}
-            fetchPriority="high"
-          />
+      <div className="lp-hero-visual">
+        <div className="lp-orb">
+          <Sprout size={48} aria-hidden="true" />
+          <span className="lp-ring lp-ring-1" aria-hidden="true" />
+          <span className="lp-ring lp-ring-2" aria-hidden="true" />
         </div>
-        <div className="hero-photo-note">
-          <span className="hero-note-icon">
-            <Sprout size={19} />
-          </span>
-          <span>
-            <strong>Learning, rooted in place</strong>
-            <small>Growing ideas across the continent</small>
-          </span>
-          <ArrowUpRight size={17} className="note-arrow" />
-        </div>
-        <div className="hero-sticker" aria-hidden="true">
-          <span>
-            Learn
-            <br />
-            with
-            <br />
-            <em>purpose</em>
-          </span>
-          <span className="sticker-spark">✳</span>
-        </div>
+
+        {c1 && c2 && (
+          <div className="lp-float-card lp-fc-1">
+            <div className="lp-flip">
+              <div className="lp-face">
+                <span className={`lp-chip ${CHIP_TONE[c1.category.slug] ?? "lp-tone-sage"}`}>
+                  {c1.category.name}
+                </span>
+                <strong>{c1.title}</strong>
+                <span className="lp-meta">
+                  <BookOpen size={13} /> {c1.lessonCount} lessons ·{" "}
+                  {formatDuration(c1.durationMinutes)}
+                </span>
+                <div className="lp-progress">
+                  <i />
+                </div>
+              </div>
+              <div className="lp-face lp-back">
+                <span className={`lp-chip ${CHIP_TONE[c2.category.slug] ?? "lp-tone-sky"}`}>
+                  {c2.category.name}
+                </span>
+                <strong>{c2.title}</strong>
+                <span className="lp-meta">
+                  <UsersRound size={13} /> {c2.enrollmentCount.toLocaleString("en-KE")} learners
+                  enrolled
+                </span>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {c3 && c4 && (
+          <div className="lp-float-card lp-fc-2">
+            <div className="lp-flip">
+              <div className="lp-face">
+                <span className={`lp-chip ${CHIP_TONE[c3.category.slug] ?? "lp-tone-peach"}`}>
+                  {c3.category.name}
+                </span>
+                <strong>{c3.title}</strong>
+                <span className="lp-meta">{formatPrice(c3)}</span>
+              </div>
+              <div className="lp-face lp-back">
+                <span className={`lp-chip ${CHIP_TONE[c4.category.slug] ?? "lp-tone-sage"}`}>
+                  {c4.category.name}
+                </span>
+                <strong>{c4.title}</strong>
+                <span className="lp-meta">
+                  <BookOpen size={13} /> {c4.lessonCount} lessons
+                </span>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {c5 && article && (
+          <div className="lp-float-card lp-fc-3">
+            <div className="lp-flip">
+              <div className="lp-face lp-row">
+                <span className="lp-face-icon">
+                  <Award size={16} />
+                </span>
+                <span>
+                  <strong>Certificate earned</strong>
+                  <small>{c5.title}</small>
+                </span>
+              </div>
+              <div className="lp-face lp-back lp-row">
+                <span className="lp-face-icon">
+                  <Sparkles size={16} />
+                </span>
+                <span>
+                  <strong>New lesson added</strong>
+                  <small>{article.title}</small>
+                </span>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </section>
   );

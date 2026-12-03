@@ -14,84 +14,22 @@ export function flattenLessons(modules: BuilderModule[]): FlattenedLesson[] {
   );
 }
 
-export interface RuleTarget {
-  moduleId: string;
-  lessonId?: string;
+/// Fixed label per gate type — which quiz(zes) a QUIZ_PASS gate resolves to
+/// is computed by position at evaluation time (see the API's
+/// evaluate-gates.domain.ts), not chosen by the instructor, so there's
+/// nothing dynamic to look up here.
+const GATE_LABEL: Record<BuilderGate["type"], string> = {
+  PREVIOUS_COMPLETE: "Previous step complete",
+  QUIZ_PASS: "Pass a quiz",
+  INSTRUCTOR_APPROVAL: "Instructor approval",
+};
+
+export function gateChip(gate: BuilderGate): string {
+  return GATE_LABEL[gate.type];
 }
 
-/// A module target's position is "before its first lesson" — matches the
-/// reference's targetPosition, adapted to use ids instead of array indices.
-function targetPosition(modules: BuilderModule[], target: RuleTarget): number {
-  const flattened = flattenLessons(modules);
-  if (target.lessonId) {
-    return flattened.findIndex((item) => item.lesson.id === target.lessonId);
-  }
-  const moduleIndex = modules.findIndex((module) => module.id === target.moduleId);
-  if (moduleIndex < 0) return -1;
-  return modules.slice(0, moduleIndex).reduce((total, module) => total + module.lessons.length, 0);
-}
-
-/// Quiz lessons that appear strictly before the given target — the only
-/// valid choices for a QUIZ_PASS gate's dropdown.
-export function earlierQuizzes(modules: BuilderModule[], target: RuleTarget): BuilderLesson[] {
-  const position = targetPosition(modules, target);
-  return flattenLessons(modules)
-    .filter((item, index) => index < position && item.lesson.type === "QUIZ")
-    .map((item) => item.lesson);
-}
-
-/// Client-side instant-feedback mirror of the server's
-/// validate-curriculum.domain.ts QUIZ_PASS checks — ported from
-/// reference/lovable/src/lib/course-builder.ts's unlockRuleError.
-export function unlockRuleError(
-  modules: BuilderModule[],
-  target: RuleTarget,
-  gate: BuilderGate,
-): string | null {
-  if (gate.type !== "QUIZ_PASS") return null;
-  if (!gate.quizId) return "Choose an earlier quiz lesson for this unlock rule.";
-  const flattened = flattenLessons(modules);
-  const quizIndex = flattened.findIndex((item) => item.lesson.id === gate.quizId);
-  if (quizIndex < 0) return "The selected quiz was removed. Choose another earlier quiz.";
-  const quiz = flattened[quizIndex]?.lesson;
-  if (quiz?.type !== "QUIZ") return "The selected lesson is no longer a quiz. Choose another quiz.";
-  if (quizIndex >= targetPosition(modules, target)) {
-    return "The selected quiz must appear before this locked item.";
-  }
-  if (gate.minScorePct !== null && gate.minScorePct !== undefined) {
-    if (gate.minScorePct < 1 || gate.minScorePct > 100) {
-      return "Minimum score must be between 1 and 100.";
-    }
-  }
-  return null;
-}
-
-/// Human-readable summary of one gate, for the row's lock chips.
-export function gateChip(modules: BuilderModule[], gate: BuilderGate): string {
-  if (gate.type === "PREVIOUS_COMPLETE") return "Previous step complete";
-  if (gate.type === "INSTRUCTOR_APPROVAL") return "Instructor approval";
-  const quiz = flattenLessons(modules).find((item) => item.lesson.id === gate.quizId)?.lesson;
-  const minScore = gate.minScorePct ?? quiz?.quiz?.passMarkPct ?? 70;
-  const quizTitle = quiz?.title.trim();
-  return `Pass ${quizTitle && quizTitle.length > 0 ? quizTitle : "selected quiz"} · ${String(minScore)}%`;
-}
-
-export function gateChips(modules: BuilderModule[], gates: BuilderGate[]): string[] {
-  return gates.map((gate) => gateChip(modules, gate));
-}
-
-/// All unlock-rule problems for one item's gates, flattened to plain
-/// strings — the row's "Needs attention" indicator sums these across every
-/// gate on every item.
-export function ruleProblems(
-  modules: BuilderModule[],
-  target: RuleTarget,
-  gates: BuilderGate[],
-): string[] {
-  return gates.flatMap((gate) => {
-    const error = unlockRuleError(modules, target, gate);
-    return error ? [error] : [];
-  });
+export function gateChips(gates: BuilderGate[]): string[] {
+  return gates.map((gate) => gateChip(gate));
 }
 
 export function lessonProblems(lesson: BuilderLesson): string[] {
@@ -129,24 +67,10 @@ export function allProblems(modules: BuilderModule[]): { itemId: string; message
         message: `Module ${String(moduleIndex + 1)} needs a title`,
       });
     }
-    if (module.id) {
-      for (const message of ruleProblems(modules, { moduleId: module.id }, module.gates)) {
-        problems.push({ itemId: module.id, message });
-      }
-    }
     module.lessons.forEach((lesson) => {
       if (!lesson.id) return;
       for (const message of lessonProblems(lesson)) {
         problems.push({ itemId: lesson.id, message });
-      }
-      if (module.id) {
-        for (const message of ruleProblems(
-          modules,
-          { moduleId: module.id, lessonId: lesson.id },
-          lesson.gates,
-        )) {
-          problems.push({ itemId: lesson.id, message });
-        }
       }
     });
   });

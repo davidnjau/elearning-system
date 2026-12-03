@@ -1,7 +1,5 @@
 export interface GateDraft {
   type: "PREVIOUS_COMPLETE" | "QUIZ_PASS" | "INSTRUCTOR_APPROVAL";
-  quizId: string | null;
-  minScorePct: number | null;
 }
 
 export interface QuestionDraft {
@@ -56,7 +54,6 @@ export function validateCurriculum(input: CurriculumValidationInput): Validation
   const flat = input.modules.flatMap((module) =>
     module.lessons.map((lesson) => ({ id: lesson.id, type: lesson.type })),
   );
-  const positionOf = (id: string): number => flat.findIndex((item) => item.id === id);
 
   const hasAnyQuiz = flat.some((item) => item.type === "QUIZ");
   if (input.certificateMinScorePct !== null && !hasAnyQuiz) {
@@ -82,11 +79,11 @@ export function validateCurriculum(input: CurriculumValidationInput): Validation
     }
 
     const isFirstModule = moduleIndex === 0;
-    validateGates(courseModule.id, courseModule.gates, isFirstModule, flat, positionOf, issues);
+    validateGates(courseModule.id, courseModule.gates, isFirstModule, issues);
 
     courseModule.lessons.forEach((lesson, lessonIndex) => {
       const isFirstLessonOverall = moduleIndex === 0 && lessonIndex === 0;
-      validateGates(lesson.id, lesson.gates, isFirstLessonOverall, flat, positionOf, issues);
+      validateGates(lesson.id, lesson.gates, isFirstLessonOverall, issues);
       if (lesson.type === "QUIZ") validateQuiz(lesson.id, lesson.quiz, issues);
     });
   });
@@ -94,12 +91,14 @@ export function validateCurriculum(input: CurriculumValidationInput): Validation
   return issues;
 }
 
+/// QUIZ_PASS has nothing left to validate here — which quiz(zes) it resolves
+/// to is computed by position at evaluation time (see
+/// evaluate-gates.domain.ts), not chosen by the instructor, so there's no
+/// picker value that can be missing or stale.
 function validateGates(
   itemId: string,
   gates: GateDraft[],
   isFirstItem: boolean,
-  flat: { id: string; type: string }[],
-  positionOf: (id: string) => number,
   issues: ValidationIssue[],
 ): void {
   for (const gate of gates) {
@@ -108,21 +107,6 @@ function validateGates(
         itemId,
         message: `"Previous step complete" can't be used on the very first item`,
       });
-    }
-    if (gate.type === "QUIZ_PASS") {
-      if (!gate.quizId) {
-        issues.push({ itemId, message: "Choose the quiz learners must pass" });
-      } else {
-        const quizItem = flat.find((item) => item.id === gate.quizId);
-        if (quizItem?.type !== "QUIZ") {
-          issues.push({ itemId, message: "The chosen quiz was removed or is no longer a quiz" });
-        } else if (positionOf(gate.quizId) > positionOf(itemId)) {
-          issues.push({ itemId, message: "The selected quiz must appear before this locked item" });
-        }
-      }
-      if (gate.minScorePct !== null && !(gate.minScorePct >= 1 && gate.minScorePct <= 100)) {
-        issues.push({ itemId, message: "Minimum score must be between 1 and 100" });
-      }
     }
   }
 }

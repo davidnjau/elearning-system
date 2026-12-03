@@ -16,6 +16,17 @@ const NO_GATE_EVALUATIONS: {
   lessonEvaluations: new Map(),
 };
 
+/// Lesson.content stores a draft per content-type tab so switching the
+/// builder's active tab never discards the others — only the slot matching
+/// the lesson's own `type` is ever shown to learners.
+function activeContentBody(type: string, content: unknown): string | undefined {
+  const typed = content as { video?: string; article?: string; practicalTask?: string };
+  if (type === "VIDEO") return typed.video;
+  if (type === "READING") return typed.article;
+  if (type === "ASSIGNMENT") return typed.practicalTask;
+  return undefined;
+}
+
 function fallbackLessonContent(type: string, body: string | undefined): string {
   if (body) return body;
   switch (type) {
@@ -75,6 +86,8 @@ export class CourseOutlineService {
             lessons: courseModule.lessons.map((lesson) => ({
               id: lesson.id,
               isRequired: lesson.isRequired,
+              type: lesson.type,
+              quizId: lesson.quiz?.id ?? null,
             })),
           })),
           completedLessonIds,
@@ -113,7 +126,6 @@ export class CourseOutlineService {
             nextLessonId = lesson.id;
           }
 
-          const content = lesson.content as { body?: string };
           return {
             id: lesson.id,
             title: lesson.title,
@@ -126,7 +138,9 @@ export class CourseOutlineService {
             quizId: lesson.quiz?.id ?? null,
             completed,
             note: progress?.note ?? null,
-            content: locked ? null : fallbackLessonContent(lesson.type, content.body),
+            content: locked
+              ? null
+              : fallbackLessonContent(lesson.type, activeContentBody(lesson.type, lesson.content)),
           };
         }),
       };

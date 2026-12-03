@@ -2,12 +2,12 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { AppPageFrame } from "../components/app-page-frame.js";
 import { ClosingCtaSection } from "../features/home/components/closing-cta-section.js";
+import { CourseTickerSection } from "../features/home/components/course-ticker-section.js";
 import { ExpertsSection } from "../features/home/components/experts-section.js";
 import { FeaturedCoursesSection } from "../features/home/components/featured-courses-section.js";
 import { HeroSection } from "../features/home/components/hero-section.js";
-import { InsightsSection } from "../features/home/components/insights-section.js";
+import { HowItWorksSection } from "../features/home/components/how-it-works-section.js";
 import { ProofBandSection } from "../features/home/components/proof-band-section.js";
-import { StorySection } from "../features/home/components/story-section.js";
 import { homeQueryOptions, useHome } from "../features/home/hooks/use-home.js";
 
 export const Route = createFileRoute("/")({
@@ -37,12 +37,12 @@ function HomePage() {
 
   return (
     <AppPageFrame>
-      <HeroSection featuredInstructors={home.featuredInstructors} />
-      <ProofBandSection stats={home.stats} />
+      <HeroSection featuredCourses={home.featuredCourses} latestArticles={home.latestArticles} />
+      <CourseTickerSection />
       <FeaturedCoursesSection courses={home.featuredCourses} />
-      <StorySection />
+      <HowItWorksSection />
+      <ProofBandSection stats={home.stats} />
       <ExpertsSection instructors={home.featuredInstructors} />
-      <InsightsSection articles={home.latestArticles} />
       <ClosingCtaSection />
     </AppPageFrame>
   );

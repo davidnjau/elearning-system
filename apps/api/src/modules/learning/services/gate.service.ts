@@ -17,6 +17,8 @@ import {
 export interface GateCourseLesson {
   id: string;
   isRequired: boolean;
+  type: string;
+  quizId: string | null;
 }
 
 export interface GateCourseModule {
@@ -42,12 +44,14 @@ function groupBy<T>(items: T[], keyFn: (item: T) => string | null): Map<string, 
 }
 
 function toDomainGates(gates: Gate[]): GateInput[] {
-  return gates.map((gate) => ({
-    id: gate.id,
-    type: gate.type,
-    quizId: gate.quizId,
-    minScorePct: gate.minScorePct,
-  }));
+  return gates.map((gate) => ({ id: gate.id, type: gate.type }));
+}
+
+function quizIdsOf(lessons: GateCourseLesson[]): string[] {
+  return lessons
+    .filter((lesson): lesson is GateCourseLesson & { quizId: string } => lesson.quizId !== null)
+    .filter((lesson) => lesson.type === "QUIZ")
+    .map((lesson) => lesson.quizId);
 }
 
 @Injectable()
@@ -80,13 +84,11 @@ export class GateService {
     ]);
     const allGates = [...moduleGates, ...lessonGates];
 
-    const quizIds = [
-      ...new Set(
-        allGates
-          .map((gate) => (gate.type === "QUIZ_PASS" ? gate.quizId : null))
-          .filter((quizId): quizId is string => quizId !== null),
-      ),
-    ];
+    // Every QUIZ-type lesson's quiz is a potential resolution target (nearest
+    // preceding quiz for a lesson gate, or a previous module's quizzes for a
+    // module gate) — collect them all up front rather than deriving the set
+    // from gates, since gates no longer carry a quizId themselves.
+    const quizIds = [...new Set(quizIdsOf(modules.flatMap((module) => module.lessons)))];
     const approvalGateIds = allGates
       .filter((gate) => gate.type === "INSTRUCTOR_APPROVAL")
       .map((gate) => gate.id);
@@ -109,11 +111,19 @@ export class GateService {
 
     let previousModuleRequiredComplete = true;
     let previousLessonRequiredComplete = true;
+    /// Quiz ids belonging to the module immediately before the one currently
+    /// being evaluated — what a module-level "pass the previous module's
+    /// quizzes" gate resolves to.
+    let previousModuleQuizIds: string[] = [];
+    /// The most recent QUIZ-type lesson's quiz id seen so far, in flattened
+    /// course order — what a lesson-level "pass a quiz" gate resolves to.
+    let precedingQuizId: string | null = null;
 
     for (const module of modules) {
       const moduleEval = evaluateGatesForTarget({
         gates: toDomainGates(gatesByModuleId.get(module.id) ?? []),
         previousRequiredComplete: previousModuleRequiredComplete,
+        requiredQuizIds: previousModuleQuizIds,
         bestQuizScoreByQuizId,
         quizPassMarkByQuizId,
         unlockRequestByGateId,
@@ -125,6 +135,7 @@ export class GateService {
           ? evaluateGatesForTarget({
               gates: toDomainGates(gatesByLessonId.get(lesson.id) ?? []),
               previousRequiredComplete: previousLessonRequiredComplete,
+              requiredQuizIds: precedingQuizId ? [precedingQuizId] : [],
               bestQuizScoreByQuizId,
               quizPassMarkByQuizId,
               unlockRequestByGateId,
@@ -135,7 +146,12 @@ export class GateService {
         if (lesson.isRequired) {
           previousLessonRequiredComplete = completedLessonIds.has(lesson.id);
         }
+        if (lesson.type === "QUIZ" && lesson.quizId) {
+          precedingQuizId = lesson.quizId;
+        }
       }
+
+      previousModuleQuizIds = quizIdsOf(module.lessons);
 
       const requiredLessons = module.lessons.filter((lesson) => lesson.isRequired);
       previousModuleRequiredComplete =

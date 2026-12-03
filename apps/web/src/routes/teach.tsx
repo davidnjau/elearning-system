@@ -1,7 +1,17 @@
-import { Button, FeatureHeading, Tabs, TabsContent, TabsList, TabsTrigger } from "@centop/ui";
+import {
+  Button,
+  Dialog,
+  DialogContent,
+  FeatureHeading,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@centop/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { Suspense, useState } from "react";
+import { Eye } from "lucide-react";
+import { Suspense, useEffect, useRef, useState } from "react";
 
 import { AppPageFrame } from "../components/app-page-frame.js";
 import { ApprovalsTab } from "../features/studio/builder/approvals-tab.js";
@@ -91,33 +101,59 @@ function StudioEditor({ instructorName }: { instructorName: string }) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [course, setCourse] = useState<CourseFormValues>(emptyCourseForm());
   const [modules, setModules] = useState<BuilderModule[]>([createDefaultModule()]);
+  const [previewOpen, setPreviewOpen] = useState(false);
 
   const canSave = course.title.trim().length > 0 && isCurriculumSaveable(modules);
   const isSaving = createDraft.isPending || updateDraft.isPending;
 
+  // Autosave skips its first run after a programmatic state load (editing an
+  // existing draft, or just having created one) — otherwise loading a draft
+  // would immediately re-save it right back, a no-op PUT on every open.
+  const skipNextAutosave = useRef(false);
+  const autosaveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  useEffect(() => {
+    if (skipNextAutosave.current) {
+      skipNextAutosave.current = false;
+      return;
+    }
+    if (!editingId || !canSave) return;
+
+    clearTimeout(autosaveTimer.current);
+    autosaveTimer.current = setTimeout(() => {
+      updateDraft.mutate({ id: editingId, course, modules: toStudioModules(modules) });
+    }, 800);
+
+    return () => {
+      clearTimeout(autosaveTimer.current);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally excludes updateDraft/canSave, which change identity/value every render without representing a new edit
+  }, [editingId, course, modules]);
+
   function resetForm() {
+    skipNextAutosave.current = true;
     setEditingId(null);
     setCourse(emptyCourseForm());
     setModules([createDefaultModule()]);
   }
 
-  function handleSave() {
+  function handleCreate() {
     if (!canSave) return;
-    const studioModules = toStudioModules(modules);
-
-    if (editingId) {
-      updateDraft.mutate(
-        { id: editingId, course, modules: studioModules },
-        { onSuccess: resetForm },
-      );
-    } else {
-      createDraft.mutate({ ...course, modules: studioModules }, { onSuccess: resetForm });
-    }
+    createDraft.mutate(
+      { ...course, modules: toStudioModules(modules) },
+      {
+        onSuccess: (created) => {
+          skipNextAutosave.current = true;
+          setEditingId(created.id);
+        },
+      },
+    );
   }
 
   async function handleEdit(id: string) {
     const draft = await queryClient.query(studioCourseQueryOptions(id));
     if (!draft) return;
+    skipNextAutosave.current = true;
     setEditingId(draft.id);
     setCourse({
       title: draft.title,
@@ -135,54 +171,72 @@ function StudioEditor({ instructorName }: { instructorName: string }) {
       <StudioSteps instructorName={instructorName} />
       <div className="dashboard-layout studio-layout">
         <section aria-label="Course builder" className="builder-shell">
-          <div className="dashboard-section-title">
-            <div>
-              <span className="eyebrow">Course builder</span>
-              <h2>{editingId ? "Edit draft." : "New course."}</h2>
-            </div>
-            {editingId && (
-              <Button variant="ghost" size="sm" onClick={resetForm}>
-                Start a new course instead
+          <div className="studio-topbar">
+            <input
+              className="studio-title-input"
+              aria-label="Course title"
+              value={course.title}
+              onChange={(event) => {
+                setCourse((prev) => ({ ...prev, title: event.target.value }));
+              }}
+              placeholder="e.g. Climate-Smart Farming for a Changing Season"
+            />
+            <span className="studio-status-pill">{editingId ? "Draft" : "New"}</span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setPreviewOpen(true);
+              }}
+            >
+              <Eye size={14} /> Preview as Learner
+            </Button>
+            {editingId ? (
+              <span className="studio-autosave-indicator">
+                {isSaving ? "Saving…" : "Saved in this browser"}
+              </span>
+            ) : (
+              <Button disabled={!canSave || isSaving} onClick={handleCreate}>
+                {isSaving ? "Saving…" : "Save draft course"}
               </Button>
             )}
           </div>
+          {editingId && (
+            <div className="studio-topbar-secondary">
+              <Button variant="ghost" size="sm" onClick={resetForm}>
+                Start a new course instead
+              </Button>
+            </div>
+          )}
 
-          <Tabs defaultValue="build" className="studio-tabs-root">
+          <Tabs defaultValue="curriculum" className="studio-tabs-root">
             <TabsList className="studio-tabs">
-              <TabsTrigger value="build">Build</TabsTrigger>
+              <TabsTrigger value="curriculum">Curriculum</TabsTrigger>
+              <TabsTrigger value="settings">Settings &amp; Certificate</TabsTrigger>
               <TabsTrigger value="approvals">Approvals</TabsTrigger>
-              <TabsTrigger value="preview">Preview as learner</TabsTrigger>
             </TabsList>
 
-            <TabsContent value="build" className="studio-tab-content">
+            <TabsContent value="curriculum" className="studio-tab-content">
               <div key={editingId ?? "new"}>
-                <CourseForm
-                  values={course}
-                  onChange={(patch) => {
-                    setCourse((prev) => ({ ...prev, ...patch }));
-                  }}
-                />
-                <CurriculumEditor
-                  modules={modules}
-                  certificateMode={course.certificateMode}
-                  onChange={setModules}
-                />
-                <div className="builder-bottom-actions">
-                  <Button disabled={!canSave || isSaving} onClick={handleSave}>
-                    {isSaving ? "Saving…" : "Save draft course"}
-                  </Button>
-                </div>
+                <CurriculumEditor modules={modules} onChange={setModules} />
               </div>
+            </TabsContent>
+
+            <TabsContent value="settings" className="studio-tab-content">
+              <CourseForm
+                key={editingId ?? "new"}
+                values={course}
+                onChange={(patch) => {
+                  setCourse((prev) => ({ ...prev, ...patch }));
+                }}
+              />
             </TabsContent>
 
             <TabsContent value="approvals" className="studio-tab-content">
               <Suspense fallback={<p className="feature-note">Loading approvals…</p>}>
                 <ApprovalsTab />
               </Suspense>
-            </TabsContent>
-
-            <TabsContent value="preview" className="studio-tab-content">
-              <LearnerPreviewTab key={editingId ?? "new"} modules={modules} />
             </TabsContent>
           </Tabs>
         </section>
@@ -205,6 +259,12 @@ function StudioEditor({ instructorName }: { instructorName: string }) {
           discardingId={discardDraft.isPending ? discardDraft.variables : null}
         />
       </div>
+
+      <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
+        <DialogContent className="learner-preview-dialog">
+          <LearnerPreviewTab key={editingId ?? "new"} modules={modules} />
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }

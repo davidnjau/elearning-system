@@ -49,9 +49,7 @@ describe("validateCurriculum", () => {
   it("rejects PREVIOUS_COMPLETE on the very first item", () => {
     const issues = validateCurriculum(
       baseInput({
-        modules: [
-          makeModule({ gates: [{ type: "PREVIOUS_COMPLETE", quizId: null, minScorePct: null }] }),
-        ],
+        modules: [makeModule({ gates: [{ type: "PREVIOUS_COMPLETE" }] })],
       }),
     );
     expect(issues).toContainEqual({
@@ -60,100 +58,13 @@ describe("validateCurriculum", () => {
     });
   });
 
-  it("requires a quiz to be chosen for a QUIZ_PASS gate", () => {
+  it("allows a QUIZ_PASS gate with nothing further to validate (resolved implicitly by position)", () => {
     const issues = validateCurriculum(
       baseInput({
-        modules: [
-          makeModule({
-            lessons: [
-              makeLesson({ gates: [{ type: "QUIZ_PASS", quizId: null, minScorePct: null }] }),
-            ],
-          }),
-        ],
+        modules: [makeModule({ lessons: [makeLesson({ gates: [{ type: "QUIZ_PASS" }] })] })],
       }),
     );
-    expect(issues).toContainEqual({
-      itemId: "lesson-1",
-      message: "Choose the quiz learners must pass",
-    });
-  });
-
-  it("reports a quiz gate pointing at a removed/non-quiz lesson", () => {
-    const issues = validateCurriculum(
-      baseInput({
-        modules: [
-          makeModule({
-            lessons: [
-              makeLesson({
-                gates: [{ type: "QUIZ_PASS", quizId: "does-not-exist", minScorePct: null }],
-              }),
-            ],
-          }),
-        ],
-      }),
-    );
-    expect(issues).toContainEqual({
-      itemId: "lesson-1",
-      message: "The chosen quiz was removed or is no longer a quiz",
-    });
-  });
-
-  it("reports a quiz gate pointing at a quiz that comes after it (ported from the reference's 'moved below the locked item' case)", () => {
-    const issues = validateCurriculum(
-      baseInput({
-        modules: [
-          makeModule({
-            lessons: [
-              makeLesson({
-                id: "lesson-locked",
-                title: "Locked lesson",
-                gates: [{ type: "QUIZ_PASS", quizId: "quiz-lesson", minScorePct: null }],
-              }),
-              makeLesson({
-                id: "quiz-lesson",
-                title: "Soil basics quiz",
-                type: "QUIZ",
-                quiz: {
-                  questions: [
-                    {
-                      prompt: "What?",
-                      type: "SINGLE",
-                      options: [
-                        { id: "a", text: "A" },
-                        { id: "b", text: "B" },
-                      ],
-                      correct: ["a"],
-                    },
-                  ],
-                },
-              }),
-            ],
-          }),
-        ],
-      }),
-    );
-    expect(issues).toContainEqual({
-      itemId: "lesson-locked",
-      message: "The selected quiz must appear before this locked item",
-    });
-  });
-
-  it("rejects a min score outside 1-100", () => {
-    const issues = validateCurriculum(
-      baseInput({
-        modules: [
-          makeModule({
-            lessons: [
-              makeLesson({ gates: [{ type: "QUIZ_PASS", quizId: "lesson-1", minScorePct: 150 }] }),
-            ],
-          }),
-        ],
-      }),
-    );
-    expect(issues).toContainEqual({
-      itemId: "lesson-1",
-      message: "Minimum score must be between 1 and 100",
-    });
+    expect(issues).toEqual([]);
   });
 
   it("requires a quiz lesson to have questions", () => {

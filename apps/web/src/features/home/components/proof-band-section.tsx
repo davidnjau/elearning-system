@@ -1,42 +1,27 @@
 import type { HomeStats } from "@centop/contracts";
-import { Check, Compass, Globe2, UsersRound } from "lucide-react";
+import { Award, BookOpen, Globe2, UsersRound } from "lucide-react";
 
 export function ProofBandSection({ stats }: { stats: HomeStats }) {
+  const metrics = [
+    { icon: UsersRound, value: stats.learners, label: "Learners", suffix: "+" },
+    { icon: BookOpen, value: stats.publishedCourses, label: "Courses", suffix: "" },
+    { icon: Award, value: stats.certificates, label: "Certificates", suffix: "+" },
+    { icon: Globe2, value: stats.countries, label: "Countries", suffix: "" },
+  ];
+
   return (
-    <section className="proof-band" aria-label="Academy statistics">
-      <div className="wrap proof-inner">
-        <div className="proof-intro">
-          <span className="eyebrow">The bigger picture</span>
-          <p>A little learning can open a lot of doors.</p>
-        </div>
-        <div className="proof-metric">
-          <span className="metric-icon">
-            <UsersRound size={18} />
-          </span>
-          <strong>{stats.learners.toLocaleString("en-KE")}</strong>
-          <small>Learners</small>
-        </div>
-        <div className="proof-metric">
-          <span className="metric-icon metric-icon-gold">
-            <Compass size={18} />
-          </span>
-          <strong>{stats.publishedCourses.toLocaleString("en-KE")}</strong>
-          <small>Courses</small>
-        </div>
-        <div className="proof-metric">
-          <span className="metric-icon metric-icon-coral">
-            <Check size={18} />
-          </span>
-          <strong>{stats.certificates.toLocaleString("en-KE")}</strong>
-          <small>Certificates</small>
-        </div>
-        <div className="proof-metric">
-          <span className="metric-icon metric-icon-blue">
-            <Globe2 size={18} />
-          </span>
-          <strong>{stats.countries.toLocaleString("en-KE")}</strong>
-          <small>Countries</small>
-        </div>
+    <section className="lp-stats-band" aria-label="Academy statistics">
+      <div className="wrap lp-stats-grid">
+        {metrics.map((metric) => (
+          <div className="lp-stat" key={metric.label}>
+            <metric.icon size={22} aria-hidden="true" />
+            <strong>
+              {metric.value.toLocaleString("en-KE")}
+              {metric.suffix}
+            </strong>
+            <span>{metric.label}</span>
+          </div>
+        ))}
       </div>
     </section>
   );

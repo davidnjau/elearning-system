@@ -1,8 +1,6 @@
 export interface GateInput {
   id: string;
   type: "PREVIOUS_COMPLETE" | "QUIZ_PASS" | "INSTRUCTOR_APPROVAL";
-  quizId: string | null;
-  minScorePct: number | null;
 }
 
 export type ReasonCode =
@@ -33,6 +31,11 @@ export interface GateEvalContext {
   /// lesson (module-scoped or lesson-scoped, depending on the target) is
   /// complete.
   previousRequiredComplete: boolean;
+  /// Which quiz(zes) a QUIZ_PASS gate on this target requires — resolved by
+  /// the caller from course structure (nearest preceding quiz lesson for a
+  /// lesson target; every quiz lesson in the previous module for a module
+  /// target). Empty array ⇒ trivially satisfied, same as having no gate.
+  requiredQuizIds: string[];
   bestQuizScoreByQuizId: Map<string, number>;
   quizPassMarkByQuizId: Map<string, number>;
   unlockRequestByGateId: Map<string, UnlockRequestState>;
@@ -60,18 +63,20 @@ export function evaluateGatesForTarget(ctx: GateEvalContext): GateEvaluation {
       });
     }
 
-    if (gate.type === "QUIZ_PASS" && gate.quizId) {
-      const bestScore = ctx.bestQuizScoreByQuizId.get(gate.quizId) ?? 0;
-      const requiredScore = gate.minScorePct ?? ctx.quizPassMarkByQuizId.get(gate.quizId) ?? 70;
-      if (bestScore < requiredScore) {
-        reasons.push({
-          code: "QUIZ_NOT_PASSED",
-          message: `Pass the required quiz with ${String(requiredScore)}% or more.`,
-          quizId: gate.quizId,
-          bestScore,
-          requiredScore,
-          gateId: gate.id,
-        });
+    if (gate.type === "QUIZ_PASS") {
+      for (const quizId of ctx.requiredQuizIds) {
+        const bestScore = ctx.bestQuizScoreByQuizId.get(quizId) ?? 0;
+        const requiredScore = ctx.quizPassMarkByQuizId.get(quizId) ?? 70;
+        if (bestScore < requiredScore) {
+          reasons.push({
+            code: "QUIZ_NOT_PASSED",
+            message: `Pass the required quiz with ${String(requiredScore)}% or more.`,
+            quizId,
+            bestScore,
+            requiredScore,
+            gateId: gate.id,
+          });
+        }
       }
     }
 

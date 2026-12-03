@@ -35,19 +35,10 @@ const studioCourseInclude = {
 
 export type StudioCourseRecord = Prisma.CourseGetPayload<{ include: typeof studioCourseInclude }>;
 
-type ModuleWithLessonsAndQuiz = Prisma.ModuleGetPayload<{
-  include: { lessons: { include: { quiz: true } } };
-}>;
+type ModuleWithLessons = Prisma.ModuleGetPayload<{ include: { lessons: true } }>;
 
-/// courseModule/lesson `gates` within the same curriculum save reference
-/// each other's quiz by the quiz LESSON's (possibly client-temp) `id` —
-/// everything is deleted and recreated on every save (see replaceCurriculum
-/// below), so a real previous-save id never survives across saves anyway.
-/// This builds the resolved lesson-id -> real-quiz-id map once all
-/// lessons/quizzes for this save have been created.
 function buildLessonCreateInput(
   lesson: StudioModule["lessons"][number],
-  moduleIndex: number,
   lessonIndex: number,
 ): Prisma.LessonCreateWithoutModuleInput {
   return {
@@ -57,7 +48,7 @@ function buildLessonCreateInput(
     position: lessonIndex,
     isPreview: lesson.isPreview,
     isRequired: lesson.isRequired,
-    content: { body: lesson.content },
+    content: lesson.content,
     quiz: lesson.quiz
       ? {
           create: {
@@ -89,16 +80,12 @@ function buildLessonCreateInput(
 function buildGateCreateInput(
   gate: StudioModule["gates"][number],
   target: { targetType: "MODULE"; moduleId: string } | { targetType: "LESSON"; lessonId: string },
-  quizIdByClientLessonId: Map<string, string>,
 ): Prisma.GateCreateManyInput {
   return {
     targetType: target.targetType,
     moduleId: target.targetType === "MODULE" ? target.moduleId : null,
     lessonId: target.targetType === "LESSON" ? target.lessonId : null,
     type: gate.type,
-    quizId: gate.quizId ? (quizIdByClientLessonId.get(gate.quizId) ?? null) : null,
-    minScorePct: gate.minScorePct ?? null,
-    learnerNote: gate.learnerNote ?? null,
     position: gate.position,
   };
 }
@@ -213,8 +200,8 @@ export class StudioCourseRepository {
   /// Delete + recreate the draft's modules/lessons/quizzes/gates — safe
   /// because nothing is published yet, so there's no immutable snapshot to
   /// preserve. Every lesson/quiz gets a brand-new id on every save; gates
-  /// resolve their quizId against this same save's lesson ids (see
-  /// writeModulesAndGates), never a previous save's ids.
+  /// no longer reference a quiz id at all (see evaluate-gates.domain.ts —
+  /// QUIZ_PASS targets are resolved by position at evaluation time).
   async replaceCurriculum(courseVersionId: string, modules: StudioModule[]): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
       await tx.module.deleteMany({ where: { courseVersionId } });
@@ -227,7 +214,7 @@ export class StudioCourseRepository {
     courseVersionId: string,
     modules: StudioModule[],
   ): Promise<void> {
-    const createdModules: { input: StudioModule; created: ModuleWithLessonsAndQuiz }[] = [];
+    const createdModules: { input: StudioModule; created: ModuleWithLessons }[] = [];
     for (const [moduleIndex, courseModule] of modules.entries()) {
       const created = await tx.module.create({
         data: {
@@ -237,34 +224,20 @@ export class StudioCourseRepository {
           position: moduleIndex,
           lessons: {
             create: courseModule.lessons.map((lesson, lessonIndex) =>
-              buildLessonCreateInput(lesson, moduleIndex, lessonIndex),
+              buildLessonCreateInput(lesson, lessonIndex),
             ),
           },
         },
-        include: { lessons: { include: { quiz: true } } },
+        include: { lessons: true },
       });
       createdModules.push({ input: courseModule, created });
-    }
-
-    const quizIdByClientLessonId = new Map<string, string>();
-    for (const { input, created } of createdModules) {
-      input.lessons.forEach((lessonInput, lessonIndex) => {
-        const createdLesson = created.lessons[lessonIndex];
-        if (lessonInput.id && createdLesson?.quiz) {
-          quizIdByClientLessonId.set(lessonInput.id, createdLesson.quiz.id);
-        }
-      });
     }
 
     const gateRows: Prisma.GateCreateManyInput[] = [];
     for (const { input, created } of createdModules) {
       gateRows.push(
         ...input.gates.map((gate) =>
-          buildGateCreateInput(
-            gate,
-            { targetType: "MODULE", moduleId: created.id },
-            quizIdByClientLessonId,
-          ),
+          buildGateCreateInput(gate, { targetType: "MODULE", moduleId: created.id }),
         ),
       );
       input.lessons.forEach((lessonInput, lessonIndex) => {
@@ -272,11 +245,7 @@ export class StudioCourseRepository {
         if (!createdLesson) return;
         gateRows.push(
           ...lessonInput.gates.map((gate) =>
-            buildGateCreateInput(
-              gate,
-              { targetType: "LESSON", lessonId: createdLesson.id },
-              quizIdByClientLessonId,
-            ),
+            buildGateCreateInput(gate, { targetType: "LESSON", lessonId: createdLesson.id }),
           ),
         );
       });
@@ -284,20 +253,6 @@ export class StudioCourseRepository {
     if (gateRows.length > 0) {
       await tx.gate.createMany({ data: gateRows });
     }
-  }
-
-  /// Resolves each gate's quizId (always a quiz LESSON's id, matching the
-  /// contract used everywhere else — see writeModulesAndGates) against
-  /// quizzes that already exist in the DB, since a per-item PATCH never
-  /// recreates sibling lessons the way replaceCurriculum does.
-  private async resolveGateQuizIds(
-    tx: Prisma.TransactionClient,
-    gates: StudioModule["gates"],
-  ): Promise<Map<string, string>> {
-    const lessonIds = gates.flatMap((gate) => (gate.quizId ? [gate.quizId] : []));
-    if (lessonIds.length === 0) return new Map();
-    const quizzes = await tx.quiz.findMany({ where: { lessonId: { in: lessonIds } } });
-    return new Map(quizzes.map((quiz) => [quiz.lessonId, quiz.id] as const));
   }
 
   /// Per-item PATCH for the side sheet's "save without closing" flow —
@@ -312,21 +267,17 @@ export class StudioCourseRepository {
           durationMinutes: lesson.durationMinutes,
           isPreview: lesson.isPreview,
           isRequired: lesson.isRequired,
-          content: { body: lesson.content },
+          content: lesson.content,
         },
       });
 
       await tx.gate.deleteMany({ where: { lessonId } });
       if (lesson.gates.length > 0) {
-        const quizIdByLessonId = await this.resolveGateQuizIds(tx, lesson.gates);
         await tx.gate.createMany({
           data: lesson.gates.map((gate) => ({
             targetType: "LESSON" as const,
             lessonId,
             type: gate.type,
-            quizId: gate.quizId ? (quizIdByLessonId.get(gate.quizId) ?? null) : null,
-            minScorePct: gate.minScorePct ?? null,
-            learnerNote: gate.learnerNote ?? null,
             position: gate.position,
           })),
         });
@@ -398,15 +349,11 @@ export class StudioCourseRepository {
 
       await tx.gate.deleteMany({ where: { moduleId } });
       if (courseModule.gates.length > 0) {
-        const quizIdByLessonId = await this.resolveGateQuizIds(tx, courseModule.gates);
         await tx.gate.createMany({
           data: courseModule.gates.map((gate) => ({
             targetType: "MODULE" as const,
             moduleId,
             type: gate.type,
-            quizId: gate.quizId ? (quizIdByLessonId.get(gate.quizId) ?? null) : null,
-            minScorePct: gate.minScorePct ?? null,
-            learnerNote: gate.learnerNote ?? null,
             position: gate.position,
           })),
         });

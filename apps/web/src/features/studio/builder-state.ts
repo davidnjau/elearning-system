@@ -1,8 +1,15 @@
-import type { GateInput, QuizInput, StudioCourse, StudioModule } from "@centop/contracts";
+import type {
+  GateInput,
+  QuizInput,
+  StudioCourse,
+  StudioLessonContent,
+  StudioModule,
+} from "@centop/contracts";
 
 export type BuilderLessonType = "VIDEO" | "READING" | "ASSIGNMENT" | "QUIZ";
 export type BuilderQuiz = QuizInput;
 export type BuilderGate = GateInput;
+export type BuilderLessonContent = StudioLessonContent;
 
 export interface BuilderLesson {
   id?: string;
@@ -11,7 +18,7 @@ export interface BuilderLesson {
   durationMinutes: number;
   isPreview: boolean;
   isRequired: boolean;
-  content: string;
+  content: BuilderLessonContent;
   quiz: BuilderQuiz | null;
   gates: BuilderGate[];
 }
@@ -43,7 +50,7 @@ export function createDefaultLesson(): BuilderLesson {
     durationMinutes: 10,
     isPreview: false,
     isRequired: true,
-    content: "",
+    content: {},
     quiz: null,
     gates: [],
   };
@@ -139,14 +146,25 @@ export function totalDurationMinutes(modules: BuilderModule[]): number {
   );
 }
 
-export function countUnlockRules(modules: BuilderModule[]): number {
-  return modules.reduce(
-    (sum, courseModule) =>
-      sum +
-      courseModule.gates.length +
-      courseModule.lessons.reduce((lessonSum, lesson) => lessonSum + lesson.gates.length, 0),
-    0,
-  );
+const CONTENT_KEY_BY_TYPE: Record<BuilderLessonType, keyof BuilderLessonContent | null> = {
+  VIDEO: "video",
+  READING: "article",
+  ASSIGNMENT: "practicalTask",
+  QUIZ: null,
+};
+
+/// Each content-type tab keeps its own draft (see BuilderLessonContent) so
+/// switching the active tab never discards another tab's work — only the
+/// slot matching the lesson's own `type` is what learners ever see.
+export function activeContentOf(lesson: BuilderLesson): string {
+  const key = CONTENT_KEY_BY_TYPE[lesson.type];
+  return (key ? lesson.content[key] : undefined) ?? "";
+}
+
+export function withActiveContent(lesson: BuilderLesson, value: string): BuilderLesson {
+  const key = CONTENT_KEY_BY_TYPE[lesson.type];
+  if (!key) return lesson;
+  return { ...lesson, content: { ...lesson.content, [key]: value } };
 }
 
 export function moveItem<T>(items: T[], from: number, to: number): T[] {

@@ -7,10 +7,8 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "../u
 
 import type { HeaderUser } from "./site-header.js";
 
-export interface MobileNavLink {
-  to: "/courses" | "/instructors";
-  label: string;
-}
+export type MobileNavLink =
+  { to: "/courses" | "/instructors"; label: string } | { href: string; label: string };
 
 /**
  * Real shadcn Sheet (focus trap + Esc close from Radix) replacing the
@@ -44,11 +42,17 @@ export function MobileNavSheet({
           <SheetTitle>Menu</SheetTitle>
         </SheetHeader>
         <nav className="mobile-nav-sheet-links" aria-label="Main navigation">
-          {links.map((link) => (
-            <Link key={link.to} to={link.to} onClick={close}>
-              {link.label}
-            </Link>
-          ))}
+          {links.map((link) =>
+            "href" in link ? (
+              <a key={link.href} href={link.href} onClick={close}>
+                {link.label}
+              </a>
+            ) : (
+              <Link key={link.to} to={link.to} onClick={close}>
+                {link.label}
+              </Link>
+            ),
+          )}
           {user && (
             <>
               <Link to="/dashboard" onClick={close}>

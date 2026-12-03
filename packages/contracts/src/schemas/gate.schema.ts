@@ -9,12 +9,12 @@ export type GateType = z.infer<typeof GateTypeSchema>;
 export const ApprovalStatusSchema = z.enum(["PENDING", "APPROVED", "REJECTED"]);
 export type ApprovalStatus = z.infer<typeof ApprovalStatusSchema>;
 
+/// Which quiz(zes) a QUIZ_PASS gate requires is resolved implicitly by
+/// position at evaluation time (see evaluate-gates.domain.ts), not stored
+/// here — there's no quiz-picker or min-score override in the builder UI.
 export const GateInputSchema = z.object({
   id: z.string().optional(),
   type: GateTypeSchema,
-  quizId: z.string().nullable().optional(),
-  minScorePct: z.number().int().min(1).max(100).nullable().optional(),
-  learnerNote: z.string().nullable().optional(),
   position: z.number().int(),
 });
 

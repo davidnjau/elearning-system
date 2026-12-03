@@ -11,6 +11,7 @@ function baseContext(overrides: Partial<GateEvalContext> = {}): GateEvalContext 
   return {
     gates: [],
     previousRequiredComplete: true,
+    requiredQuizIds: [],
     bestQuizScoreByQuizId: new Map(),
     quizPassMarkByQuizId: new Map(),
     unlockRequestByGateId: new Map(),
@@ -22,7 +23,7 @@ describe("evaluateGatesForTarget", () => {
   it("keeps an approval lesson locked while its request is pending", () => {
     const result = evaluateGatesForTarget(
       baseContext({
-        gates: [{ id: "gate-1", type: "INSTRUCTOR_APPROVAL", quizId: null, minScorePct: null }],
+        gates: [{ id: "gate-1", type: "INSTRUCTOR_APPROVAL" }],
         unlockRequestByGateId: new Map([["gate-1", { status: "PENDING", decisionNote: null }]]),
       }),
     );
@@ -34,7 +35,7 @@ describe("evaluateGatesForTarget", () => {
   it("unlocks an approval lesson when the instructor approves the request", () => {
     const result = evaluateGatesForTarget(
       baseContext({
-        gates: [{ id: "gate-1", type: "INSTRUCTOR_APPROVAL", quizId: null, minScorePct: null }],
+        gates: [{ id: "gate-1", type: "INSTRUCTOR_APPROVAL" }],
         unlockRequestByGateId: new Map([["gate-1", { status: "APPROVED", decisionNote: null }]]),
       }),
     );
@@ -44,7 +45,8 @@ describe("evaluateGatesForTarget", () => {
   it("explains the concrete quiz score required to unlock", () => {
     const result = evaluateGatesForTarget(
       baseContext({
-        gates: [{ id: "gate-1", type: "QUIZ_PASS", quizId: "quiz-1", minScorePct: null }],
+        gates: [{ id: "gate-1", type: "QUIZ_PASS" }],
+        requiredQuizIds: ["quiz-1"],
         quizPassMarkByQuizId: new Map([["quiz-1", 70]]),
       }),
     );
@@ -56,7 +58,8 @@ describe("evaluateGatesForTarget", () => {
   it("allows a quiz lock after the learner achieves its minimum score", () => {
     const result = evaluateGatesForTarget(
       baseContext({
-        gates: [{ id: "gate-1", type: "QUIZ_PASS", quizId: "quiz-1", minScorePct: null }],
+        gates: [{ id: "gate-1", type: "QUIZ_PASS" }],
+        requiredQuizIds: ["quiz-1"],
         quizPassMarkByQuizId: new Map([["quiz-1", 70]]),
         bestQuizScoreByQuizId: new Map([["quiz-1", 70]]),
       }),
@@ -64,10 +67,27 @@ describe("evaluateGatesForTarget", () => {
     expect(result.unlocked).toBe(true);
   });
 
+  it("requires every quiz when a gate resolves to more than one (module-level)", () => {
+    const result = evaluateGatesForTarget(
+      baseContext({
+        gates: [{ id: "gate-1", type: "QUIZ_PASS" }],
+        requiredQuizIds: ["quiz-1", "quiz-2"],
+        quizPassMarkByQuizId: new Map([
+          ["quiz-1", 70],
+          ["quiz-2", 70],
+        ]),
+        bestQuizScoreByQuizId: new Map([["quiz-1", 100]]),
+      }),
+    );
+    expect(result.unlocked).toBe(false);
+    expect(result.reasons).toHaveLength(1);
+    expect(result.reasons[0]?.quizId).toBe("quiz-2");
+  });
+
   it("locks on an incomplete previous step", () => {
     const result = evaluateGatesForTarget(
       baseContext({
-        gates: [{ id: "gate-1", type: "PREVIOUS_COMPLETE", quizId: null, minScorePct: null }],
+        gates: [{ id: "gate-1", type: "PREVIOUS_COMPLETE" }],
         previousRequiredComplete: false,
       }),
     );
@@ -79,10 +99,11 @@ describe("evaluateGatesForTarget", () => {
     const result = evaluateGatesForTarget(
       baseContext({
         gates: [
-          { id: "gate-1", type: "PREVIOUS_COMPLETE", quizId: null, minScorePct: null },
-          { id: "gate-2", type: "QUIZ_PASS", quizId: "quiz-1", minScorePct: null },
+          { id: "gate-1", type: "PREVIOUS_COMPLETE" },
+          { id: "gate-2", type: "QUIZ_PASS" },
         ],
         previousRequiredComplete: true,
+        requiredQuizIds: ["quiz-1"],
         quizPassMarkByQuizId: new Map([["quiz-1", 70]]),
         bestQuizScoreByQuizId: new Map([["quiz-1", 100]]),
       }),

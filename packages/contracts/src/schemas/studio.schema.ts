@@ -10,6 +10,20 @@ import { QuizInputSchema } from "./quiz.schema.js";
 /// deferred (not needed by the quiz/gating feature set).
 export const StudioLessonTypeSchema = z.enum(["VIDEO", "READING", "ASSIGNMENT", "QUIZ"]);
 
+/// Per-type content draft — switching the builder's active content-type tab
+/// never discards the other types' drafts, so each type keeps its own slot
+/// here instead of one field shared by whichever type is currently active.
+/// `type` above says which slot is the lesson's effective, learner-facing
+/// content; the others are retained so instructors can switch back and forth
+/// without losing work.
+export const StudioLessonContentSchema = z.object({
+  video: z.string().optional(),
+  article: z.string().optional(),
+  practicalTask: z.string().optional(),
+});
+
+export type StudioLessonContent = z.infer<typeof StudioLessonContentSchema>;
+
 export const StudioLessonSchema = z.object({
   id: z.string().optional(),
   title: z.string(),
@@ -18,7 +32,7 @@ export const StudioLessonSchema = z.object({
   position: z.number().int(),
   isPreview: z.boolean().default(false),
   isRequired: z.boolean().default(true),
-  content: z.string().default(""),
+  content: StudioLessonContentSchema.default({}),
   quiz: QuizInputSchema.nullable().optional(),
   gates: z.array(GateInputSchema).default([]),
 });

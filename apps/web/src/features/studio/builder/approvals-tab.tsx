@@ -9,7 +9,7 @@ import {
   DialogTitle,
   Textarea,
 } from "@centop/ui";
-import { Check, Clock3, X } from "lucide-react";
+import { Check, CheckCircle2, Clock3, X } from "lucide-react";
 import { useState } from "react";
 
 import {
@@ -179,6 +179,8 @@ function CertificateRequestCard({
   );
 }
 
+type ApprovalsFilter = "all" | "certificate" | "instructor_approval";
+
 export function ApprovalsTab() {
   const { data } = useApprovalsInbox();
   const decideUnlock = useDecideUnlockRequest();
@@ -187,91 +189,147 @@ export function ApprovalsTab() {
   const bulkApproveCertificate = useBulkApproveCertificate();
   const [rejectingUnlockId, setRejectingUnlockId] = useState<string | null>(null);
   const [rejectingCertificateId, setRejectingCertificateId] = useState<string | null>(null);
+  const [filter, setFilter] = useState<ApprovalsFilter>("all");
 
   const rejectingUnlock = data.unlockRequests.find((request) => request.id === rejectingUnlockId);
   const rejectingCertificate = data.certificateRequests.find(
     (request) => request.id === rejectingCertificateId,
   );
 
+  const totalPending = data.unlockPendingCount + data.certificatePendingCount;
+  const showUnlock = filter === "all" || filter === "instructor_approval";
+  const showCertificate = filter === "all" || filter === "certificate";
+
   return (
     <div className="approval-panel">
       <div className="dashboard-section-title">
         <div>
-          <span className="eyebrow">Unlock requests</span>
-          <h2>{data.unlockPendingCount} pending.</h2>
+          <span className="eyebrow">Learner requests</span>
+          <h2>{totalPending} pending.</h2>
         </div>
-        {data.unlockPendingCount > 1 && (
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={bulkApproveUnlock.isPending}
+      </div>
+
+      <div className="approval-filter-tabs" role="tablist" aria-label="Filter requests">
+        {(
+          [
+            { value: "all", label: "All" },
+            { value: "certificate", label: "Certificate" },
+            { value: "instructor_approval", label: "Instructor approval" },
+          ] satisfies { value: ApprovalsFilter; label: string }[]
+        ).map((tab) => (
+          <button
+            key={tab.value}
+            type="button"
+            role="tab"
+            aria-selected={filter === tab.value}
+            className={filter === tab.value ? "is-active" : undefined}
             onClick={() => {
-              bulkApproveUnlock.mutate(
-                data.unlockRequests.filter((r) => r.status === "PENDING").map((r) => r.id),
-              );
+              setFilter(tab.value);
             }}
           >
-            Approve all {data.unlockPendingCount}
-          </Button>
-        )}
+            {tab.label}
+          </button>
+        ))}
       </div>
-      {data.unlockRequests.length === 0 ? (
-        <p className="feature-note">No unlock requests yet.</p>
-      ) : (
-        <div className="approval-list">
-          {data.unlockRequests.map((request) => (
-            <UnlockRequestCard
-              key={request.id}
-              request={request}
-              onApprove={() => {
-                decideUnlock.mutate({ id: request.id, decision: "approve" });
-              }}
-              onReject={() => {
-                setRejectingUnlockId(request.id);
-              }}
-            />
-          ))}
-        </div>
+
+      {showUnlock && (
+        <>
+          <div className="dashboard-section-title" style={{ marginTop: 24 }}>
+            <div>
+              <span className="eyebrow">Instructor approval</span>
+              <h3>{data.unlockPendingCount} pending</h3>
+            </div>
+            {data.unlockPendingCount > 1 && (
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={bulkApproveUnlock.isPending}
+                onClick={() => {
+                  bulkApproveUnlock.mutate(
+                    data.unlockRequests.filter((r) => r.status === "PENDING").map((r) => r.id),
+                  );
+                }}
+              >
+                Approve all {data.unlockPendingCount}
+              </Button>
+            )}
+          </div>
+          {data.unlockRequests.length === 0 ? (
+            <p className="feature-note">No unlock requests yet.</p>
+          ) : (
+            <div className="approval-list">
+              {data.unlockRequests.map((request) => (
+                <UnlockRequestCard
+                  key={request.id}
+                  request={request}
+                  onApprove={() => {
+                    decideUnlock.mutate({ id: request.id, decision: "approve" });
+                  }}
+                  onReject={() => {
+                    setRejectingUnlockId(request.id);
+                  }}
+                />
+              ))}
+            </div>
+          )}
+        </>
       )}
 
-      <div className="dashboard-section-title" style={{ marginTop: 32 }}>
-        <div>
-          <span className="eyebrow">Certificate requests</span>
-          <h2>{data.certificatePendingCount} pending.</h2>
-        </div>
-        {data.certificatePendingCount > 1 && (
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={bulkApproveCertificate.isPending}
-            onClick={() => {
-              bulkApproveCertificate.mutate(
-                data.certificateRequests.filter((r) => r.status === "PENDING").map((r) => r.id),
-              );
-            }}
-          >
-            Approve all {data.certificatePendingCount}
-          </Button>
-        )}
-      </div>
-      {data.certificateRequests.length === 0 ? (
-        <p className="feature-note">No certificate requests yet.</p>
-      ) : (
-        <div className="approval-list">
-          {data.certificateRequests.map((request) => (
-            <CertificateRequestCard
-              key={request.id}
-              request={request}
-              onApprove={() => {
-                decideCertificate.mutate({ id: request.id, decision: "approve" });
-              }}
-              onReject={() => {
-                setRejectingCertificateId(request.id);
-              }}
-            />
-          ))}
-        </div>
+      {showCertificate && (
+        <>
+          <div className="dashboard-section-title" style={{ marginTop: 32 }}>
+            <div>
+              <span className="eyebrow">Certificate</span>
+              <h3>{data.certificatePendingCount} pending</h3>
+            </div>
+            {data.certificatePendingCount > 1 && (
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={bulkApproveCertificate.isPending}
+                onClick={() => {
+                  bulkApproveCertificate.mutate(
+                    data.certificateRequests.filter((r) => r.status === "PENDING").map((r) => r.id),
+                  );
+                }}
+              >
+                Approve all {data.certificatePendingCount}
+              </Button>
+            )}
+          </div>
+          {data.certificateRequests.length === 0 ? (
+            <p className="feature-note">No certificate requests yet.</p>
+          ) : (
+            <div className="approval-list">
+              {data.certificateRequests.map((request) => (
+                <CertificateRequestCard
+                  key={request.id}
+                  request={request}
+                  onApprove={() => {
+                    decideCertificate.mutate({ id: request.id, decision: "approve" });
+                  }}
+                  onReject={() => {
+                    setRejectingCertificateId(request.id);
+                  }}
+                />
+              ))}
+            </div>
+          )}
+        </>
       )}
+
+      {totalPending === 0 &&
+        data.unlockRequests.length === 0 &&
+        data.certificateRequests.length === 0 && (
+          <div className="approval-empty-state">
+            <CheckCircle2 size={32} />
+            <strong>No requests to review</strong>
+            <p className="feature-note">
+              Certificate and instructor approval requests will appear here when learners submit
+              them.
+            </p>
+          </div>
+        )}
 
       <RejectDialog
         open={Boolean(rejectingUnlock)}
