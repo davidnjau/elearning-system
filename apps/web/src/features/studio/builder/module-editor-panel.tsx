@@ -27,7 +27,7 @@ export function ModuleEditorPanel({
       <span className="eyebrow">Module {moduleIndex + 1}</span>
 
       <label className="builder-field builder-lesson-title-field">
-        Module title
+        Provide your module title
         <input
           className="builder-title-input"
           value={courseModule.title}

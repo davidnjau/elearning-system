@@ -1,4 +1,5 @@
 import { Bold, Image, Italic, Link as LinkIcon, List, Video, Wrench } from "lucide-react";
+import { useState } from "react";
 
 import {
   activeContentOf,
@@ -29,6 +30,7 @@ export function LessonEditorPanel({
   onChange: (lesson: BuilderLesson) => void;
 }) {
   const label = lesson.title.trim() || `Lesson ${String(lessonIndex + 1)}`;
+  const [uploadedFileName, setUploadedFileName] = useState<string | null>(null);
 
   return (
     <div className="builder-editor-panel">
@@ -40,15 +42,17 @@ export function LessonEditorPanel({
         </span>
       </nav>
 
-      <input
-        className="builder-title-input"
-        aria-label="Lesson title"
-        value={lesson.title}
-        onChange={(event) => {
-          onChange({ ...lesson, title: event.target.value });
-        }}
-        placeholder={`Lesson ${String(lessonIndex + 1)}`}
-      />
+      <label className="builder-field builder-lesson-title-field">
+        Provide your lesson title
+        <input
+          className="builder-title-input"
+          value={lesson.title}
+          onChange={(event) => {
+            onChange({ ...lesson, title: event.target.value });
+          }}
+          placeholder={`Lesson ${String(lessonIndex + 1)}`}
+        />
+      </label>
 
       <div className="content-type-tabs" role="tablist" aria-label="Lesson content type">
         {CONTENT_TABS.map((tab) => (
@@ -73,10 +77,33 @@ export function LessonEditorPanel({
 
       {lesson.type === "VIDEO" && (
         <div className="content-panel">
-          <div className="video-placeholder">
+          <label className="video-placeholder" htmlFor={`video-upload-${String(lessonIndex)}`}>
             <Video size={28} />
-            <span>Video upload isn&apos;t wired up yet</span>
-          </div>
+            <span>{uploadedFileName ?? "Click to choose a video file"}</span>
+            <input
+              id={`video-upload-${String(lessonIndex)}`}
+              type="file"
+              accept="video/*"
+              className="sr-only"
+              onChange={(event) => {
+                setUploadedFileName(event.target.files?.[0]?.name ?? null);
+              }}
+            />
+          </label>
+          <label className="builder-field">
+            Video URL
+            <input
+              type="url"
+              value={lesson.content.videoUrl ?? ""}
+              onChange={(event) => {
+                onChange({
+                  ...lesson,
+                  content: { ...lesson.content, videoUrl: event.target.value },
+                });
+              }}
+              placeholder="https://..."
+            />
+          </label>
           <label className="builder-field">
             Video notes
             <textarea

@@ -18,6 +18,7 @@ export const StudioLessonTypeSchema = z.enum(["VIDEO", "READING", "ASSIGNMENT", 
 /// without losing work.
 export const StudioLessonContentSchema = z.object({
   video: z.string().optional(),
+  videoUrl: z.string().optional(),
   article: z.string().optional(),
   practicalTask: z.string().optional(),
 });
