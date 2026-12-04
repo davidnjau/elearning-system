@@ -1,0 +1,205 @@
+import { z } from "zod";
+
+export const InstructorAffiliationTypeSchema = z.enum(["INDIVIDUAL", "PARTNER", "CENTAFRIQUE"]);
+export type InstructorAffiliationType = z.infer<typeof InstructorAffiliationTypeSchema>;
+
+export const PayoutFrequencySchema = z.enum(["DAILY", "WEEKLY", "MONTHLY"]);
+export type PayoutFrequency = z.infer<typeof PayoutFrequencySchema>;
+
+/// Mirrors the three templates at https://coursecraft-workshop.lovable.app/certificates —
+/// assignment only, no PDF rendering exists yet.
+export const CertificateTemplateSchema = z.enum([
+  "CENTAFRIQUE_OWNED",
+  "CENTAFRIQUE_PARTNER",
+  "PARTNER_ONLY",
+]);
+export type CertificateTemplate = z.infer<typeof CertificateTemplateSchema>;
+
+export const InstructorStatusSchema = z.enum([
+  "INVITED",
+  "PENDING_VERIFICATION",
+  "ACTIVE",
+  "SUSPENDED",
+  "OFFBOARDED",
+]);
+export type InstructorStatus = z.infer<typeof InstructorStatusSchema>;
+
+export const PartnerSchema = z.object({
+  id: z.string(),
+  slug: z.string(),
+  name: z.string(),
+  logoUrl: z.string().nullable(),
+  brandColor: z.string().nullable(),
+  signatoryName: z.string().nullable(),
+  signatoryTitle: z.string().nullable(),
+  sealUrl: z.string().nullable(),
+  isActive: z.boolean(),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+});
+export type Partner = z.infer<typeof PartnerSchema>;
+
+export const PartnerListQuerySchema = z.object({
+  isActive: z.coerce.boolean().optional(),
+  search: z.string().optional(),
+});
+export type PartnerListQuery = z.infer<typeof PartnerListQuerySchema>;
+
+export const PartnerInputSchema = z.object({
+  name: z.string().min(1),
+  logoUrl: z.url().nullable().optional(),
+  brandColor: z.string().nullable().optional(),
+  signatoryName: z.string().nullable().optional(),
+  signatoryTitle: z.string().nullable().optional(),
+  sealUrl: z.url().nullable().optional(),
+});
+export type PartnerInput = z.infer<typeof PartnerInputSchema>;
+
+export const PartnerStatusInputSchema = z.object({
+  isActive: z.boolean(),
+});
+export type PartnerStatusInput = z.infer<typeof PartnerStatusInputSchema>;
+
+const affiliationFieldsRefinement = (data: {
+  affiliationType: InstructorAffiliationType;
+  partnerId?: string | null;
+}) => (data.affiliationType === "PARTNER") === Boolean(data.partnerId);
+
+export const AdminInstructorListQuerySchema = z.object({
+  status: InstructorStatusSchema.optional(),
+  affiliationType: InstructorAffiliationTypeSchema.optional(),
+  partnerId: z.string().optional(),
+  search: z.string().optional(),
+});
+export type AdminInstructorListQuery = z.infer<typeof AdminInstructorListQuerySchema>;
+
+export const InviteInstructorRequestSchema = z
+  .object({
+    email: z.email().optional(),
+    phone: z.string().optional(),
+    name: z.string().min(1),
+    commissionBps: z.number().int().min(0).max(10000),
+    frequency: PayoutFrequencySchema,
+    affiliationType: InstructorAffiliationTypeSchema.default("INDIVIDUAL"),
+    partnerId: z.string().optional(),
+    message: z.string().optional(),
+  })
+  .refine((data) => Boolean(data.email) || Boolean(data.phone), {
+    error: "Provide an email or a phone number",
+    path: ["email"],
+  })
+  .refine(affiliationFieldsRefinement, {
+    error: "partnerId is required when affiliationType is PARTNER, and must be absent otherwise",
+    path: ["partnerId"],
+  });
+export type InviteInstructorRequest = z.infer<typeof InviteInstructorRequestSchema>;
+
+export const PromoteInstructorRequestSchema = z
+  .object({
+    userId: z.string(),
+    commissionBps: z.number().int().min(0).max(10000),
+    frequency: PayoutFrequencySchema,
+    affiliationType: InstructorAffiliationTypeSchema.default("INDIVIDUAL"),
+    partnerId: z.string().optional(),
+    note: z.string().optional(),
+  })
+  .refine(affiliationFieldsRefinement, {
+    error: "partnerId is required when affiliationType is PARTNER, and must be absent otherwise",
+    path: ["partnerId"],
+  });
+export type PromoteInstructorRequest = z.infer<typeof PromoteInstructorRequestSchema>;
+
+export const UpdateInstructorAffiliationRequestSchema = z
+  .object({
+    affiliationType: InstructorAffiliationTypeSchema,
+    partnerId: z.string().optional(),
+  })
+  .refine(affiliationFieldsRefinement, {
+    error: "partnerId is required when affiliationType is PARTNER, and must be absent otherwise",
+    path: ["partnerId"],
+  });
+export type UpdateInstructorAffiliationRequest = z.infer<
+  typeof UpdateInstructorAffiliationRequestSchema
+>;
+
+export const UpdateInstructorStatusRequestSchema = z.object({
+  action: z.enum(["suspend", "reactivate", "offboard"]),
+});
+export type UpdateInstructorStatusRequest = z.infer<typeof UpdateInstructorStatusRequestSchema>;
+
+export const CreateAgreementRequestSchema = z.object({
+  commissionBps: z.number().int().min(0).max(10000),
+  frequency: PayoutFrequencySchema,
+  effectiveFrom: z.iso.datetime(),
+  note: z.string().optional(),
+});
+export type CreateAgreementRequest = z.infer<typeof CreateAgreementRequestSchema>;
+
+export const InstructorAgreementSchema = z.object({
+  id: z.string(),
+  instructorId: z.string(),
+  commissionBps: z.number().int(),
+  payoutFrequency: PayoutFrequencySchema,
+  effectiveFrom: z.iso.datetime(),
+  effectiveTo: z.iso.datetime().nullable(),
+  note: z.string().nullable(),
+  createdAt: z.iso.datetime(),
+});
+export type InstructorAgreement = z.infer<typeof InstructorAgreementSchema>;
+
+/// `commissionBps` is still returned at face value (10000 for a Centafrique
+/// instructor) — the web UI is what renders "In-house (no revenue-share
+/// payout)" instead of "100%", not the API.
+export const AdminInstructorSummarySchema = z.object({
+  userId: z.string(),
+  name: z.string(),
+  avatarUrl: z.string().nullable(),
+  status: InstructorStatusSchema,
+  affiliationType: InstructorAffiliationTypeSchema,
+  partnerName: z.string().nullable(),
+  commissionBps: z.number().int(),
+  frequency: PayoutFrequencySchema,
+  courseCount: z.number().int(),
+});
+export type AdminInstructorSummary = z.infer<typeof AdminInstructorSummarySchema>;
+
+export const AdminInstructorCourseSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  certificateTemplate: CertificateTemplateSchema,
+  certificateTemplateOverride: CertificateTemplateSchema.nullable(),
+});
+export type AdminInstructorCourse = z.infer<typeof AdminInstructorCourseSchema>;
+
+export const AdminInstructorDetailSchema = AdminInstructorSummarySchema.extend({
+  partnerId: z.string().nullable(),
+  email: z.string().nullable(),
+  currentAgreement: InstructorAgreementSchema.nullable(),
+  agreementHistory: z.array(InstructorAgreementSchema),
+  courses: z.array(AdminInstructorCourseSchema),
+});
+export type AdminInstructorDetail = z.infer<typeof AdminInstructorDetailSchema>;
+
+export const InvitePreviewSchema = z.object({
+  name: z.string(),
+  commissionBps: z.number().int(),
+  frequency: PayoutFrequencySchema,
+  affiliationType: InstructorAffiliationTypeSchema,
+  partnerName: z.string().nullable(),
+  message: z.string().nullable(),
+  invitedByName: z.string(),
+  expiresAt: z.iso.datetime(),
+  existingAccountEmail: z.string().nullable(),
+});
+export type InvitePreview = z.infer<typeof InvitePreviewSchema>;
+
+export const AcceptInviteRequestSchema = z.object({
+  password: z.string().min(8).optional(),
+});
+export type AcceptInviteRequest = z.infer<typeof AcceptInviteRequestSchema>;
+
+export const MyInstructorAgreementResponseSchema = z.object({
+  current: InstructorAgreementSchema.nullable(),
+  upcoming: InstructorAgreementSchema.nullable(),
+});
+export type MyInstructorAgreementResponse = z.infer<typeof MyInstructorAgreementResponseSchema>;

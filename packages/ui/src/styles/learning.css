@@ -1410,3 +1410,138 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* ---------------------------------------------------------------------- */
+/* Admin: instructor onboarding, partners, certificate-template assignment */
+/* ---------------------------------------------------------------------- */
+
+.admin-panel {
+  margin-top: 24px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--card);
+  padding: 28px;
+}
+.admin-search-field {
+  max-width: 320px;
+  margin-bottom: 16px;
+}
+.admin-field-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+  align-items: end;
+}
+.admin-instructor-row {
+  gap: 14px;
+}
+.admin-row-menu-trigger {
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  color: var(--muted-foreground);
+}
+.admin-row-menu-trigger:hover {
+  color: var(--primary);
+  background: var(--muted);
+}
+.admin-status-active {
+  background: var(--sage);
+  color: var(--primary);
+}
+.admin-status-invited,
+.admin-status-pending_verification {
+  background: var(--accent);
+  color: var(--foreground);
+}
+.admin-status-suspended {
+  background: var(--warning);
+  color: var(--destructive);
+}
+.admin-status-offboarded {
+  color: var(--muted-foreground);
+}
+
+.admin-sheet-content {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  max-width: 480px;
+  overflow-y: auto;
+}
+
+.admin-detail {
+  display: grid;
+  gap: 24px;
+}
+.admin-detail-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.admin-detail-header h2 {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 750;
+}
+.admin-detail-header > span {
+  margin-left: auto;
+}
+.admin-detail-section {
+  display: grid;
+  gap: 10px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+}
+.admin-detail-section:first-of-type {
+  padding-top: 0;
+  border-top: none;
+}
+.admin-agreement-history {
+  display: grid;
+  gap: 4px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+.admin-course-list {
+  display: grid;
+  gap: 8px;
+}
+.admin-course-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-size: 13px;
+}
+.admin-cert-template-chip {
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: var(--muted);
+  color: var(--muted-foreground);
+  padding: 3px 9px;
+  font-size: 11px;
+}
+
+.admin-partner-row {
+  gap: 14px;
+}
+.admin-partner-swatch {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 10px;
+}
+
+.admin-invite-terms {
+  margin: 16px 0;
+  padding: 16px;
+}
+.admin-invite-terms p {
+  margin-top: 4px;
+}

@@ -10,6 +10,6 @@ import { AuthService } from "./services/auth.service.js";
 @Module({
   controllers: [AuthController],
   providers: [AuthService, UserAuthRepository, SessionRepository, SessionGuard, RolesGuard],
-  exports: [AuthService, SessionGuard, RolesGuard],
+  exports: [AuthService, UserAuthRepository, SessionGuard, RolesGuard],
 })
 export class AuthModule {}

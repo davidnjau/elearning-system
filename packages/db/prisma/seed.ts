@@ -1,8 +1,12 @@
+import { createHash } from "node:crypto";
+
 import bcrypt from "bcryptjs";
 
 import { prisma } from "../src/index.js";
 
 import {
+  SEED_ADMIN_LOGIN_EMAIL,
+  SEED_INSTRUCTOR_INVITE_TOKEN,
   SEED_INSTRUCTOR_LOGIN_SLUGS,
   SEED_LEARNER_LOGIN_EMAIL,
   SEED_PASSWORD,
@@ -44,6 +48,14 @@ interface SeedModule {
   lessons: SeedLesson[];
 }
 
+interface SeedPartner {
+  slug: string;
+  name: string;
+  brandColor: string;
+  signatoryName: string;
+  signatoryTitle: string;
+}
+
 interface SeedInstructor {
   name: string;
   slug: string;
@@ -51,6 +63,10 @@ interface SeedInstructor {
   expertiseTags: string[];
   country: string;
   isFeatured: boolean;
+  affiliationType: "INDIVIDUAL" | "PARTNER" | "CENTAFRIQUE";
+  partnerSlug?: string;
+  commissionBps: number;
+  payoutFrequency: "DAILY" | "WEEKLY" | "MONTHLY";
 }
 
 interface SeedCourse {
@@ -96,6 +112,23 @@ const CATEGORIES = [
   { slug: "business-skills", name: "Business skills" },
 ];
 
+const PARTNERS: SeedPartner[] = [
+  {
+    slug: "green-belt-cooperative",
+    name: "Green Belt Cooperative",
+    brandColor: "#2f6b3a",
+    signatoryName: "Wanjiru Kariuki",
+    signatoryTitle: "Programme Director",
+  },
+  {
+    slug: "accra-makers-guild",
+    name: "Accra Makers Guild",
+    brandColor: "#c47a2c",
+    signatoryName: "Kofi Boateng",
+    signatoryTitle: "Guild Chair",
+  },
+];
+
 const INSTRUCTORS: SeedInstructor[] = [
   {
     name: "Amina Wekesa",
@@ -104,6 +137,10 @@ const INSTRUCTORS: SeedInstructor[] = [
     expertiseTags: ["Climate-smart agriculture", "Soil health"],
     country: "Kenya",
     isFeatured: true,
+    affiliationType: "PARTNER",
+    partnerSlug: "green-belt-cooperative",
+    commissionBps: 2500,
+    payoutFrequency: "MONTHLY",
   },
   {
     name: "Nia Okafor",
@@ -112,6 +149,9 @@ const INSTRUCTORS: SeedInstructor[] = [
     expertiseTags: ["Small business", "Financial confidence"],
     country: "Nigeria",
     isFeatured: true,
+    affiliationType: "INDIVIDUAL",
+    commissionBps: 3000,
+    payoutFrequency: "WEEKLY",
   },
   {
     name: "Tendai Moyo",
@@ -120,6 +160,12 @@ const INSTRUCTORS: SeedInstructor[] = [
     expertiseTags: ["Community projects", "Circular economy"],
     country: "Zimbabwe",
     isFeatured: true,
+    // In-house: commissionBps 10000 = 100% platform cut, i.e. no external
+    // revenue-share payout — rendered in the admin UI as "In-house (no
+    // revenue-share payout)", never literally "100%".
+    affiliationType: "CENTAFRIQUE",
+    commissionBps: 10000,
+    payoutFrequency: "MONTHLY",
   },
   {
     name: "Nuru Kamau",
@@ -128,6 +174,9 @@ const INSTRUCTORS: SeedInstructor[] = [
     expertiseTags: ["Water stewardship", "Farm planning"],
     country: "Kenya",
     isFeatured: true,
+    affiliationType: "INDIVIDUAL",
+    commissionBps: 2000,
+    payoutFrequency: "WEEKLY",
   },
   {
     name: "Chika Mensah",
@@ -136,6 +185,10 @@ const INSTRUCTORS: SeedInstructor[] = [
     expertiseTags: ["Digital storytelling", "Small business"],
     country: "Ghana",
     isFeatured: false,
+    affiliationType: "PARTNER",
+    partnerSlug: "accra-makers-guild",
+    commissionBps: 2500,
+    payoutFrequency: "MONTHLY",
   },
   {
     name: "Zola Dlamini",
@@ -144,6 +197,9 @@ const INSTRUCTORS: SeedInstructor[] = [
     expertiseTags: ["Composting", "Community learning"],
     country: "South Africa",
     isFeatured: false,
+    affiliationType: "INDIVIDUAL",
+    commissionBps: 3000,
+    payoutFrequency: "WEEKLY",
   },
 ];
 
@@ -533,7 +589,56 @@ async function seedCategories(): Promise<Map<string, string>> {
   return idBySlug;
 }
 
-async function seedInstructors(): Promise<Map<string, string>> {
+async function seedPartners(): Promise<Map<string, string>> {
+  const partnerIdBySlug = new Map<string, string>();
+  for (const partner of PARTNERS) {
+    const row = await prisma.partner.upsert({
+      where: { slug: partner.slug },
+      create: {
+        slug: partner.slug,
+        name: partner.name,
+        brandColor: partner.brandColor,
+        signatoryName: partner.signatoryName,
+        signatoryTitle: partner.signatoryTitle,
+      },
+      update: {
+        name: partner.name,
+        brandColor: partner.brandColor,
+        signatoryName: partner.signatoryName,
+        signatoryTitle: partner.signatoryTitle,
+      },
+    });
+    partnerIdBySlug.set(partner.slug, row.id);
+  }
+  return partnerIdBySlug;
+}
+
+async function seedAdmin(): Promise<string> {
+  const seedPasswordHash = await bcrypt.hash(SEED_PASSWORD, 12);
+  const user = await prisma.user.upsert({
+    where: { email: SEED_ADMIN_LOGIN_EMAIL },
+    create: {
+      email: SEED_ADMIN_LOGIN_EMAIL,
+      name: "Centop Admin",
+      country: "Kenya",
+      passwordHash: seedPasswordHash,
+    },
+    update: { passwordHash: seedPasswordHash },
+  });
+
+  await prisma.userRole.upsert({
+    where: { userId_role: { userId: user.id, role: "ADMIN" } },
+    create: { userId: user.id, role: "ADMIN" },
+    update: {},
+  });
+
+  return user.id;
+}
+
+async function seedInstructors(
+  partnerIdBySlug: Map<string, string>,
+  adminUserId: string,
+): Promise<Map<string, string>> {
   const userIdBySlug = new Map<string, string>();
   const seedPasswordHash = await bcrypt.hash(SEED_PASSWORD, 12);
 
@@ -560,6 +665,7 @@ async function seedInstructors(): Promise<Map<string, string>> {
       update: {},
     });
 
+    const partnerId = instructor.partnerSlug ? partnerIdBySlug.get(instructor.partnerSlug) : null;
     await prisma.instructorProfile.upsert({
       where: { userId: user.id },
       create: {
@@ -568,18 +674,63 @@ async function seedInstructors(): Promise<Map<string, string>> {
         headline: instructor.headline,
         expertiseTags: instructor.expertiseTags,
         isFeatured: instructor.isFeatured,
+        affiliationType: instructor.affiliationType,
+        partnerId,
       },
       update: {
         headline: instructor.headline,
         expertiseTags: instructor.expertiseTags,
         isFeatured: instructor.isFeatured,
+        affiliationType: instructor.affiliationType,
+        partnerId,
       },
     });
+
+    // Every instructor gets exactly one open-ended agreement (uniform code
+    // path, including the Centafrique one at commissionBps 10000) — find-
+    // then-create rather than upsert since InstructorAgreement has no
+    // natural unique key, and re-seeding shouldn't churn out a new row (or
+    // a new createdAt) on every run.
+    const existingAgreement = await prisma.instructorAgreement.findFirst({
+      where: { instructorId: user.id, effectiveTo: null },
+    });
+    if (!existingAgreement) {
+      await prisma.instructorAgreement.create({
+        data: {
+          instructorId: user.id,
+          commissionBps: instructor.commissionBps,
+          payoutFrequency: instructor.payoutFrequency,
+          effectiveFrom: new Date(),
+          createdById: adminUserId,
+          note: "Seeded initial agreement",
+        },
+      });
+    }
 
     userIdBySlug.set(instructor.slug, user.id);
   }
 
   return userIdBySlug;
+}
+
+async function seedInstructorInvite(adminUserId: string): Promise<void> {
+  const tokenHash = createHash("sha256").update(SEED_INSTRUCTOR_INVITE_TOKEN).digest("hex");
+  const existing = await prisma.instructorInvite.findUnique({ where: { tokenHash } });
+  if (existing) return;
+
+  await prisma.instructorInvite.create({
+    data: {
+      email: "baraka.ouma@example.com",
+      invitedById: adminUserId,
+      name: "Baraka Ouma",
+      proposedCommissionBps: 3000,
+      proposedFrequency: "WEEKLY",
+      proposedAffiliationType: "INDIVIDUAL",
+      message: "Excited to have you teaching climate-resilience courses with us!",
+      tokenHash,
+      expiresAt: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000),
+    },
+  });
 }
 
 async function seedLearners(): Promise<void> {
@@ -756,10 +907,13 @@ async function main(): Promise<void> {
   });
 
   const categoryIdBySlug = await seedCategories();
-  const instructorUserIdBySlug = await seedInstructors();
+  const adminUserId = await seedAdmin();
+  const partnerIdBySlug = await seedPartners();
+  const instructorUserIdBySlug = await seedInstructors(partnerIdBySlug, adminUserId);
   await seedLearners();
   await seedCourses(categoryIdBySlug, instructorUserIdBySlug);
   await seedArticles(instructorUserIdBySlug);
+  await seedInstructorInvite(adminUserId);
 }
 
 main()

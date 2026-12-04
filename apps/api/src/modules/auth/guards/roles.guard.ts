@@ -29,7 +29,7 @@ export class RolesGuard implements CanActivate {
     const userRoles = request.authUser.roles.map((role) => role.role);
     const hasRole = requiredRoles.some((role) => userRoles.includes(role));
     if (!hasRole) {
-      throw new ForbiddenException("Instructors only");
+      throw new ForbiddenException(`${requiredRoles.join(" or ")} only`);
     }
     return true;
   }

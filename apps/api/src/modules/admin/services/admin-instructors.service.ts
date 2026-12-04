@@ -1,0 +1,248 @@
+import type {
+  AdminInstructorDetail,
+  AdminInstructorSummary,
+  InstructorAffiliationType,
+  InstructorAgreement as InstructorAgreementDto,
+  PayoutFrequency,
+} from "@centop/contracts";
+import type { InstructorAgreement as InstructorAgreementRecord } from "@centop/db";
+import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
+
+import { UserAuthRepository } from "../../auth/repositories/user-auth.repository.js";
+import { validateNewAgreement } from "../domain/agreement-validation.domain.js";
+import { resolveCertificateTemplate } from "../domain/certificate-template.domain.js";
+import type {
+  AdminInstructorListFilter,
+  AdminInstructorRecord,
+} from "../repositories/admin-instructor.repository.js";
+import { AdminInstructorRepository } from "../repositories/admin-instructor.repository.js";
+import { InstructorAgreementRepository } from "../repositories/instructor-agreement.repository.js";
+import { PartnerRepository } from "../repositories/partner.repository.js";
+
+export interface PromoteInstructorInput {
+  userId: string;
+  commissionBps: number;
+  frequency: PayoutFrequency;
+  affiliationType: InstructorAffiliationType;
+  partnerId?: string;
+  note?: string;
+}
+
+export interface CreateAgreementInput {
+  commissionBps: number;
+  frequency: PayoutFrequency;
+  effectiveFrom: Date;
+  note?: string;
+}
+
+@Injectable()
+export class AdminInstructorsService {
+  constructor(
+    private readonly adminInstructorRepository: AdminInstructorRepository,
+    private readonly agreementRepository: InstructorAgreementRepository,
+    private readonly partnerRepository: PartnerRepository,
+    private readonly userAuthRepository: UserAuthRepository,
+  ) {}
+
+  async list(filter: AdminInstructorListFilter): Promise<AdminInstructorSummary[]> {
+    const records = await this.adminInstructorRepository.list(filter);
+    return records.map(toSummary);
+  }
+
+  async getDetail(userId: string): Promise<AdminInstructorDetail> {
+    const record = await this.adminInstructorRepository.findDetailByUserId(userId);
+    if (!record) throw new NotFoundException("Instructor not found");
+
+    const currentAgreement = record.agreements.find((agreement) => agreement.effectiveTo === null);
+    if (!currentAgreement) {
+      throw new Error(`Instructor ${userId} has no open-ended agreement — invariant violated`);
+    }
+
+    return {
+      userId: record.userId,
+      name: record.user.name,
+      avatarUrl: record.user.avatarUrl,
+      status: record.status,
+      affiliationType: record.affiliationType,
+      partnerName: record.partner?.name ?? null,
+      partnerId: record.partnerId,
+      email: record.user.email,
+      commissionBps: currentAgreement.commissionBps,
+      frequency: currentAgreement.payoutFrequency,
+      courseCount: record.user.coursesTaught.length,
+      currentAgreement: toAgreementDto(currentAgreement),
+      agreementHistory: record.agreements.map(toAgreementDto),
+      courses: record.user.coursesTaught.map((course) => {
+        const resolved = resolveCertificateTemplate(
+          {
+            certificateTemplateOverride: course.certificateTemplateOverride,
+            partnerId: course.partnerId,
+          },
+          { affiliationType: record.affiliationType, partnerId: record.partnerId },
+        );
+        return {
+          id: course.id,
+          title: course.title,
+          certificateTemplate: resolved.template,
+          certificateTemplateOverride: course.certificateTemplateOverride,
+        };
+      }),
+    };
+  }
+
+  async promoteExistingUser(
+    adminUserId: string,
+    input: PromoteInstructorInput,
+  ): Promise<AdminInstructorSummary> {
+    await this.assertAffiliationValid(input.affiliationType, input.partnerId);
+
+    const user = await this.userAuthRepository.findById(input.userId);
+    if (!user) throw new NotFoundException("User not found");
+
+    const existingProfile = await this.adminInstructorRepository.findByUserId(input.userId);
+    if (existingProfile) {
+      throw new BadRequestException("This user is already an instructor");
+    }
+
+    await this.userAuthRepository.addRole(input.userId, "INSTRUCTOR");
+    await this.adminInstructorRepository.createProfile(user.name, {
+      userId: input.userId,
+      status: "ACTIVE",
+      affiliationType: input.affiliationType,
+      partnerId: input.partnerId,
+    });
+    await this.agreementRepository.createAndCloseExisting({
+      instructorId: input.userId,
+      commissionBps: input.commissionBps,
+      payoutFrequency: input.frequency,
+      effectiveFrom: new Date(),
+      createdById: adminUserId,
+      note: input.note,
+    });
+
+    const created = await this.adminInstructorRepository.findByUserId(input.userId);
+    if (!created) throw new Error(`InstructorProfile ${input.userId} not found after promotion`);
+    return toSummary(created);
+  }
+
+  async updateStatus(
+    userId: string,
+    action: "suspend" | "reactivate" | "offboard",
+  ): Promise<AdminInstructorSummary> {
+    await this.requireProfile(userId);
+    const status = { suspend: "SUSPENDED", reactivate: "ACTIVE", offboard: "OFFBOARDED" } as const;
+    const updated = await this.adminInstructorRepository.updateStatus(userId, status[action]);
+    return toSummary(updated);
+  }
+
+  async updateAffiliation(
+    userId: string,
+    affiliationType: InstructorAffiliationType,
+    partnerId: string | undefined,
+  ): Promise<AdminInstructorSummary> {
+    await this.requireProfile(userId);
+    await this.assertAffiliationValid(affiliationType, partnerId);
+    const updated = await this.adminInstructorRepository.updateAffiliation(
+      userId,
+      affiliationType,
+      partnerId ?? null,
+    );
+    return toSummary(updated);
+  }
+
+  async createAgreement(
+    userId: string,
+    adminUserId: string,
+    input: CreateAgreementInput,
+  ): Promise<InstructorAgreementDto> {
+    await this.requireProfile(userId);
+    const history = await this.agreementRepository.findHistory(userId);
+    const validation = validateNewAgreement(
+      history.map((agreement) => ({
+        effectiveFrom: agreement.effectiveFrom,
+        effectiveTo: agreement.effectiveTo,
+      })),
+      { effectiveFrom: input.effectiveFrom },
+      new Date(),
+    );
+    if (!validation.ok) throw new BadRequestException(validation.reason);
+
+    const created = await this.agreementRepository.createAndCloseExisting({
+      instructorId: userId,
+      commissionBps: input.commissionBps,
+      payoutFrequency: input.frequency,
+      effectiveFrom: input.effectiveFrom,
+      createdById: adminUserId,
+      note: input.note,
+    });
+    return toAgreementDto(created);
+  }
+
+  async getAgreementHistory(userId: string): Promise<InstructorAgreementDto[]> {
+    await this.requireProfile(userId);
+    const history = await this.agreementRepository.findHistory(userId);
+    return history.map(toAgreementDto);
+  }
+
+  async getMyAgreement(
+    userId: string,
+  ): Promise<{ current: InstructorAgreementDto | null; upcoming: InstructorAgreementDto | null }> {
+    const current = await this.agreementRepository.findOpenEnded(userId);
+    const upcoming = await this.agreementRepository.findUpcoming(userId, new Date());
+    return {
+      current: current ? toAgreementDto(current) : null,
+      upcoming: upcoming ? toAgreementDto(upcoming) : null,
+    };
+  }
+
+  private async requireProfile(userId: string): Promise<AdminInstructorRecord> {
+    const profile = await this.adminInstructorRepository.findByUserId(userId);
+    if (!profile) throw new NotFoundException("Instructor not found");
+    return profile;
+  }
+
+  private async assertAffiliationValid(
+    affiliationType: InstructorAffiliationType,
+    partnerId: string | undefined,
+  ): Promise<void> {
+    if (affiliationType === "PARTNER") {
+      if (!partnerId)
+        throw new BadRequestException("partnerId is required for PARTNER affiliation");
+      const partner = await this.partnerRepository.findById(partnerId);
+      if (!partner) throw new NotFoundException("Partner not found");
+    } else if (partnerId) {
+      throw new BadRequestException("partnerId must be omitted unless affiliationType is PARTNER");
+    }
+  }
+}
+
+function toSummary(record: AdminInstructorRecord): AdminInstructorSummary {
+  const currentAgreement = record.agreements[0];
+  if (!currentAgreement) {
+    throw new Error(`Instructor ${record.userId} has no open-ended agreement — invariant violated`);
+  }
+  return {
+    userId: record.userId,
+    name: record.user.name,
+    avatarUrl: record.user.avatarUrl,
+    status: record.status,
+    affiliationType: record.affiliationType,
+    partnerName: record.partner?.name ?? null,
+    commissionBps: currentAgreement.commissionBps,
+    frequency: currentAgreement.payoutFrequency,
+    courseCount: record.user._count.coursesTaught,
+  };
+}
+
+function toAgreementDto(agreement: InstructorAgreementRecord): InstructorAgreementDto {
+  return {
+    id: agreement.id,
+    instructorId: agreement.instructorId,
+    commissionBps: agreement.commissionBps,
+    payoutFrequency: agreement.payoutFrequency,
+    effectiveFrom: agreement.effectiveFrom.toISOString(),
+    effectiveTo: agreement.effectiveTo?.toISOString() ?? null,
+    note: agreement.note,
+    createdAt: agreement.createdAt.toISOString(),
+  };
+}

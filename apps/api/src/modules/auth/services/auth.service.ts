@@ -56,7 +56,10 @@ export class AuthService {
     };
   }
 
-  private async issueSession(user: UserWithRoles): Promise<AuthSessionResponse> {
+  /// Public so the admin instructor-invite accept flow can log a newly
+  /// created/promoted instructor straight in, without going through
+  /// register()/login() with a fake credential round trip.
+  async issueSession(user: UserWithRoles): Promise<AuthSessionResponse> {
     const token = generateSessionToken();
     await this.sessionRepository.create(
       user.id,

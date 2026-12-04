@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, BookOpen, GraduationCap, LogOut, Sprout } from "lucide-react";
+import { ArrowRight, BookOpen, GraduationCap, LogOut, ShieldCheck, Sprout } from "lucide-react";
 
 import { Button } from "../ui/button.js";
 import {
@@ -78,6 +78,13 @@ export function SiteHeader({
                   <DropdownMenuItem asChild>
                     <Link to="/teach">
                       <GraduationCap size={15} /> Instructor studio
+                    </Link>
+                  </DropdownMenuItem>
+                )}
+                {user.roles.includes("ADMIN") && (
+                  <DropdownMenuItem asChild>
+                    <Link to="/admin/instructors">
+                      <ShieldCheck size={15} /> Admin
                     </Link>
                   </DropdownMenuItem>
                 )}

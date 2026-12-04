@@ -67,9 +67,35 @@ enum LessonType {
 }
 
 enum InstructorStatus {
+  INVITED
+  PENDING_VERIFICATION
   ACTIVE
   SUSPENDED
-  PENDING
+  OFFBOARDED
+}
+
+/// Who an instructor teaches on behalf of — drives both commission
+/// applicability (CENTAFRIQUE instructors are in-house staff, not external
+/// payees) and which certificate template a course resolves to by default.
+enum InstructorAffiliationType {
+  INDIVIDUAL
+  PARTNER
+  CENTAFRIQUE
+}
+
+enum PayoutFrequency {
+  DAILY
+  WEEKLY
+  MONTHLY
+}
+
+/// Mirrors the three templates at https://coursecraft-workshop.lovable.app/certificates,
+/// keyed to who owns/co-brands the course. Assignment only here — no PDF
+/// rendering of these templates exists yet.
+enum CertificateTemplate {
+  CENTAFRIQUE_OWNED
+  CENTAFRIQUE_PARTNER
+  PARTNER_ONLY
 }
 
 enum RevealAnswers {
@@ -124,15 +150,17 @@ model User {
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
-  roles                UserRole[]
-  instructorProfile    InstructorProfile?
-  coursesTaught        Course[]             @relation("CourseInstructor")
-  articles             Article[]
-  sessions             Session[]
-  enrollments          Enrollment[]
-  lessonProgress       LessonProgress[]
-  unlockDecisions      UnlockRequest[]      @relation("UnlockRequestDecidedBy")
-  certificateDecisions CertificateRequest[] @relation("CertificateRequestDecidedBy")
+  roles                       UserRole[]
+  instructorProfile           InstructorProfile?
+  coursesTaught               Course[]              @relation("CourseInstructor")
+  articles                    Article[]
+  sessions                    Session[]
+  enrollments                 Enrollment[]
+  lessonProgress              LessonProgress[]
+  unlockDecisions             UnlockRequest[]       @relation("UnlockRequestDecidedBy")
+  certificateDecisions        CertificateRequest[]  @relation("CertificateRequestDecidedBy")
+  instructorInvitesSent       InstructorInvite[]    @relation("InstructorInviteInvitedBy")
+  instructorAgreementsCreated InstructorAgreement[] @relation("InstructorAgreementCreatedBy")
 }
 
 /// Opaque-token session store (not JWT) — tokenHash is a sha256 of the
@@ -158,20 +186,55 @@ model UserRole {
 }
 
 model InstructorProfile {
-  userId        String           @id
-  slug          String           @unique
-  headline      String?
-  bio           String?
-  expertiseTags String[]         @default([])
-  status        InstructorStatus @default(ACTIVE)
-  isFeatured    Boolean          @default(false)
-  verifiedAt    DateTime?
-  createdAt     DateTime         @default(now())
-  updatedAt     DateTime         @updatedAt
+  userId               String                    @id
+  slug                 String                    @unique
+  headline             String?
+  bio                  String?
+  expertiseTags        String[]                  @default([])
+  status               InstructorStatus          @default(ACTIVE)
+  isFeatured           Boolean                   @default(false)
+  verifiedAt           DateTime?
+  createdAt            DateTime                  @default(now())
+  updatedAt            DateTime                  @updatedAt
+  /// Individual (default) | Partner | Centafrique (in-house). PARTNER
+  /// requires partnerId set; otherwise partnerId must be null — enforced in
+  /// the service layer, same pattern as Gate's exactly-one-of comment above.
+  affiliationType      InstructorAffiliationType @default(INDIVIDUAL)
+  partnerId            String?
+  /// Current-state only (no reassignment history table) — see plan's open
+  /// decision #3.
+  affiliationUpdatedAt DateTime?
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user       User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  partner    Partner?              @relation(fields: [partnerId], references: [id])
+  agreements InstructorAgreement[]
 
   @@index([status])
+  @@index([partnerId])
+}
+
+/// An organisation instructors can be affiliated with for co-branding and
+/// certificate purposes — distinct from the spec's unrelated B2B seat-buying
+/// Organisation (COOP/NGO/SACCO/COMPANY, Phase 8, not built yet). Branding
+/// assets are plain URLs: no file storage (Part B) exists yet to upload to.
+model Partner {
+  id             String   @id @default(uuid(7))
+  slug           String   @unique
+  name           String
+  logoUrl        String?
+  brandColor     String?
+  signatoryName  String?
+  signatoryTitle String?
+  sealUrl        String?
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  instructors       InstructorProfile[]
+  courses           Course[]
+  instructorInvites InstructorInvite[]
+
+  @@index([isActive])
 }
 
 model Category {
@@ -185,50 +248,57 @@ model Category {
 }
 
 model Course {
-  id                     String          @id @default(uuid(7))
-  slug                   String          @unique
-  title                  String
-  subtitle               String?
-  description            String
-  categoryId             String
-  instructorUserId       String
-  level                  CourseLevel
-  format                 CourseFormat
-  language               String          @default("en")
-  priceMinor             Int
-  currency               String          @default("KES")
-  isFree                 Boolean         @default(false)
-  status                 CourseStatus    @default(DRAFT)
-  outcomes               String[]        @default([])
-  audience               String?
-  thumbnailUrl           String?
-  publishedVersionId     String?         @unique
-  certificateMode        CertificateMode @default(AUTO)
-  certificateMinScorePct Int?
-  isFeatured             Boolean         @default(false)
+  id                          String               @id @default(uuid(7))
+  slug                        String               @unique
+  title                       String
+  subtitle                    String?
+  description                 String
+  categoryId                  String
+  instructorUserId            String
+  level                       CourseLevel
+  format                      CourseFormat
+  language                    String               @default("en")
+  priceMinor                  Int
+  currency                    String               @default("KES")
+  isFree                      Boolean              @default(false)
+  status                      CourseStatus         @default(DRAFT)
+  outcomes                    String[]             @default([])
+  audience                    String?
+  thumbnailUrl                String?
+  publishedVersionId          String?              @unique
+  certificateMode             CertificateMode      @default(AUTO)
+  certificateMinScorePct      Int?
+  isFeatured                  Boolean              @default(false)
   // Seeded placeholder — no Review table exists yet (out of scope).
-  ratingAvg              Float           @default(0)
-  ratingCount            Int             @default(0)
+  ratingAvg                   Float                @default(0)
+  ratingCount                 Int                  @default(0)
   /// Real per-course total (prototype's academy-data.ts `durationHours`,
   /// restored). Course cards/detail show "N weeks · M hours", not a
   /// synthetic lesson-minute sum — see CatalogService for why this and
   /// durationMinutesCache both exist side by side.
-  durationWeeks          Int?
+  durationWeeks               Int?
   /// Restores the prototype's dropped `assessment` field (e.g. "Field
   /// action plan") — the course's end-of-course deliverable, if any.
-  capstoneProject        String?
+  capstoneProject             String?
   /// Seed-time-only denormalized cache enabling the catalogue's duration
   /// facet filter in SQL. NOT a source of truth — course detail/curriculum
   /// responses always recompute live from Lesson rows. Recomputed by
   /// CatalogService whenever curriculum writes exist (Phase 6 studio
   /// onward); until then this is set once at seed time.
-  durationMinutesCache   Int             @default(0)
-  deletedAt              DateTime?
-  createdAt              DateTime        @default(now())
-  updatedAt              DateTime        @updatedAt
+  durationMinutesCache        Int                  @default(0)
+  /// Null = inherit the certificate template from the teaching instructor's
+  /// affiliationType at resolution time (see certificate-template.domain.ts).
+  /// Set only for the edge case of a course that's contractually co-branded
+  /// independent of the instructor's own current affiliation.
+  certificateTemplateOverride CertificateTemplate?
+  partnerId                   String?
+  deletedAt                   DateTime?
+  createdAt                   DateTime             @default(now())
+  updatedAt                   DateTime             @updatedAt
 
   category         Category        @relation(fields: [categoryId], references: [id])
   instructor       User            @relation("CourseInstructor", fields: [instructorUserId], references: [id])
+  partner          Partner?        @relation(fields: [partnerId], references: [id])
   versions         CourseVersion[]
   publishedVersion CourseVersion?  @relation("PublishedVersion", fields: [publishedVersionId], references: [id])
   enrollments      Enrollment[]
@@ -490,4 +560,57 @@ model NewsletterSubscriber {
   confirmToken   String    @unique
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
+}
+
+/// An admin's offer to onboard a new instructor (or promote an existing
+/// user) — accepted via a tokenized link, never a real password reset flow.
+/// tokenHash is a sha256 of the raw token, same pattern as Session above;
+/// the raw token never touches the DB. proposedAffiliationType/
+/// proposedPartnerId extend the spec's literal Part C field list — needed
+/// because affiliation is captured at onboarding time in this build.
+model InstructorInvite {
+  id                      String                    @id @default(uuid(7))
+  email                   String?
+  phone                   String?
+  invitedById             String
+  name                    String
+  proposedCommissionBps   Int
+  proposedFrequency       PayoutFrequency
+  proposedAffiliationType InstructorAffiliationType @default(INDIVIDUAL)
+  proposedPartnerId       String?
+  message                 String?
+  tokenHash               String                    @unique
+  expiresAt               DateTime
+  acceptedAt              DateTime?
+  revokedAt               DateTime?
+  createdAt               DateTime                  @default(now())
+
+  invitedBy       User     @relation("InstructorInviteInvitedBy", fields: [invitedById], references: [id])
+  proposedPartner Partner? @relation(fields: [proposedPartnerId], references: [id])
+
+  @@index([email])
+}
+
+/// Commission % + payout frequency an admin has set for an instructor.
+/// Exactly one open-ended (effectiveTo null) row per instructor at a time —
+/// enforced in the service layer: creating a new agreement closes the prior
+/// one in the same transaction. Every instructor gets a row, including
+/// CENTAFRIQUE-affiliated ones (commissionBps 10000 = 100% platform cut,
+/// i.e. no external payout) — a uniform code path rather than a nullable
+/// relation, per the user's explicit decision.
+model InstructorAgreement {
+  id              String          @id @default(uuid(7))
+  instructorId    String
+  commissionBps   Int
+  payoutFrequency PayoutFrequency
+  effectiveFrom   DateTime
+  effectiveTo     DateTime?
+  createdById     String
+  note            String?
+  createdAt       DateTime        @default(now())
+
+  instructor InstructorProfile @relation(fields: [instructorId], references: [userId], onDelete: Cascade)
+  createdBy  User              @relation("InstructorAgreementCreatedBy", fields: [createdById], references: [id])
+
+  @@index([instructorId, effectiveFrom])
 }

@@ -1,4 +1,8 @@
 import type {
+  AcceptInviteRequest,
+  AdminInstructorDetail,
+  AdminInstructorListQuery,
+  AdminInstructorSummary,
   ApprovalsInboxResponse,
   AuthSessionResponse,
   CertificateStatusResponse,
@@ -11,11 +15,19 @@ import type {
   EnrollResponse,
   HealthResponse,
   HomeResponse,
+  InstructorAgreement,
   InstructorProfile,
   InstructorSummary,
+  InvitePreview,
+  InviteInstructorRequest,
   LoginRequest,
   MeResponse,
+  MyInstructorAgreementResponse,
   NewsletterSubscribeResponse,
+  Partner,
+  PartnerInput,
+  PartnerListQuery,
+  PromoteInstructorRequest,
   RegisterRequest,
   StartQuizAttemptResponse,
   StudioCourse,
@@ -584,3 +596,241 @@ export const fetchCertificateStatus = createServerFn({ method: "GET" })
     }
     return (await response.json()) as CertificateStatusResponse;
   });
+
+// ---------------------------------------------------------------------------
+// Admin: instructors, partners, invites — all admin endpoints are
+// ADMIN-guarded on the API; instructor-invites endpoints are public (the
+// token in the URL is the authentication).
+// ---------------------------------------------------------------------------
+
+export const fetchAdminInstructors = createServerFn({ method: "GET" })
+  .validator((query: AdminInstructorListQuery) => query)
+  .handler(async ({ data }): Promise<AdminInstructorSummary[]> => {
+    const params = new URLSearchParams();
+    const entries = Object.entries(data) as [string, string | undefined][];
+    for (const [key, value] of entries) {
+      if (value !== undefined) params.set(key, value);
+    }
+    const response = await fetch(apiUrl(`/admin/instructors?${params.toString()}`), {
+      headers: authHeader(),
+    });
+    if (!response.ok) {
+      throw new Error(`Fetching instructors failed with status ${String(response.status)}`);
+    }
+    return (await response.json()) as AdminInstructorSummary[];
+  });
+
+export const fetchAdminInstructor = createServerFn({ method: "GET" })
+  .validator((id: string) => id)
+  .handler(async ({ data: id }): Promise<AdminInstructorDetail | null> => {
+    const response = await fetch(apiUrl(`/admin/instructors/${encodeURIComponent(id)}`), {
+      headers: authHeader(),
+    });
+    if (response.status === 404) return null;
+    if (!response.ok) {
+      throw new Error(`Fetching instructor "${id}" failed with status ${String(response.status)}`);
+    }
+    return (await response.json()) as AdminInstructorDetail;
+  });
+
+export const inviteInstructor = createServerFn({ method: "POST" })
+  .validator((input: InviteInstructorRequest) => input)
+  .handler(async ({ data }): Promise<{ id: string }> => {
+    const response = await fetch(apiUrl("/admin/instructors/invite"), {
+      method: "POST",
+      headers: { "content-type": "application/json", ...authHeader() },
+      body: JSON.stringify(data),
+    });
+    if (!response.ok) {
+      throw new Error((await parseErrorDetail(response)) ?? "Could not send the invite");
+    }
+    return (await response.json()) as { id: string };
+  });
+
+export const promoteExistingUser = createServerFn({ method: "POST" })
+  .validator((input: PromoteInstructorRequest) => input)
+  .handler(async ({ data }): Promise<AdminInstructorSummary> => {
+    const response = await fetch(apiUrl("/admin/instructors"), {
+      method: "POST",
+      headers: { "content-type": "application/json", ...authHeader() },
+      body: JSON.stringify(data),
+    });
+    if (!response.ok) {
+      throw new Error((await parseErrorDetail(response)) ?? "Could not promote this user");
+    }
+    return (await response.json()) as AdminInstructorSummary;
+  });
+
+export const updateInstructorStatus = createServerFn({ method: "POST" })
+  .validator((input: { id: string; action: "suspend" | "reactivate" | "offboard" }) => input)
+  .handler(async ({ data }): Promise<AdminInstructorSummary> => {
+    const response = await fetch(
+      apiUrl(`/admin/instructors/${encodeURIComponent(data.id)}/status`),
+      {
+        method: "PATCH",
+        headers: { "content-type": "application/json", ...authHeader() },
+        body: JSON.stringify({ action: data.action }),
+      },
+    );
+    if (!response.ok) {
+      throw new Error((await parseErrorDetail(response)) ?? "Could not update this instructor");
+    }
+    return (await response.json()) as AdminInstructorSummary;
+  });
+
+export const updateInstructorAffiliation = createServerFn({ method: "POST" })
+  .validator((input: { id: string; affiliationType: string; partnerId?: string }) => input)
+  .handler(async ({ data }): Promise<AdminInstructorSummary> => {
+    const { id, ...body } = data;
+    const response = await fetch(
+      apiUrl(`/admin/instructors/${encodeURIComponent(id)}/affiliation`),
+      {
+        method: "PATCH",
+        headers: { "content-type": "application/json", ...authHeader() },
+        body: JSON.stringify(body),
+      },
+    );
+    if (!response.ok) {
+      throw new Error((await parseErrorDetail(response)) ?? "Could not update this affiliation");
+    }
+    return (await response.json()) as AdminInstructorSummary;
+  });
+
+export const createInstructorAgreement = createServerFn({ method: "POST" })
+  .validator(
+    (input: {
+      id: string;
+      commissionBps: number;
+      frequency: "DAILY" | "WEEKLY" | "MONTHLY";
+      effectiveFrom: string;
+      note?: string;
+    }) => input,
+  )
+  .handler(async ({ data }): Promise<InstructorAgreement> => {
+    const { id, ...body } = data;
+    const response = await fetch(
+      apiUrl(`/admin/instructors/${encodeURIComponent(id)}/agreements`),
+      {
+        method: "POST",
+        headers: { "content-type": "application/json", ...authHeader() },
+        body: JSON.stringify(body),
+      },
+    );
+    if (!response.ok) {
+      throw new Error((await parseErrorDetail(response)) ?? "Could not save this agreement");
+    }
+    return (await response.json()) as InstructorAgreement;
+  });
+
+export const fetchAgreementHistory = createServerFn({ method: "GET" })
+  .validator((id: string) => id)
+  .handler(async ({ data: id }): Promise<InstructorAgreement[]> => {
+    const response = await fetch(
+      apiUrl(`/admin/instructors/${encodeURIComponent(id)}/agreements`),
+      { headers: authHeader() },
+    );
+    if (!response.ok) {
+      throw new Error(`Fetching agreement history failed with status ${String(response.status)}`);
+    }
+    return (await response.json()) as InstructorAgreement[];
+  });
+
+export const fetchPartners = createServerFn({ method: "GET" })
+  .validator((query: PartnerListQuery) => query)
+  .handler(async ({ data }): Promise<Partner[]> => {
+    const params = new URLSearchParams();
+    const entries = Object.entries(data) as [string, string | undefined][];
+    for (const [key, value] of entries) {
+      if (value !== undefined) params.set(key, value);
+    }
+    const response = await fetch(apiUrl(`/admin/partners?${params.toString()}`), {
+      headers: authHeader(),
+    });
+    if (!response.ok) {
+      throw new Error(`Fetching partners failed with status ${String(response.status)}`);
+    }
+    return (await response.json()) as Partner[];
+  });
+
+export const createPartner = createServerFn({ method: "POST" })
+  .validator((input: PartnerInput) => input)
+  .handler(async ({ data }): Promise<Partner> => {
+    const response = await fetch(apiUrl("/admin/partners"), {
+      method: "POST",
+      headers: { "content-type": "application/json", ...authHeader() },
+      body: JSON.stringify(data),
+    });
+    if (!response.ok) {
+      throw new Error((await parseErrorDetail(response)) ?? "Could not create the partner");
+    }
+    return (await response.json()) as Partner;
+  });
+
+export const updatePartner = createServerFn({ method: "POST" })
+  .validator((input: { id: string } & PartnerInput) => input)
+  .handler(async ({ data }): Promise<Partner> => {
+    const { id, ...body } = data;
+    const response = await fetch(apiUrl(`/admin/partners/${encodeURIComponent(id)}`), {
+      method: "PATCH",
+      headers: { "content-type": "application/json", ...authHeader() },
+      body: JSON.stringify(body),
+    });
+    if (!response.ok) {
+      throw new Error((await parseErrorDetail(response)) ?? "Could not update the partner");
+    }
+    return (await response.json()) as Partner;
+  });
+
+export const setPartnerStatus = createServerFn({ method: "POST" })
+  .validator((input: { id: string; isActive: boolean }) => input)
+  .handler(async ({ data }): Promise<Partner> => {
+    const response = await fetch(apiUrl(`/admin/partners/${encodeURIComponent(data.id)}/status`), {
+      method: "PATCH",
+      headers: { "content-type": "application/json", ...authHeader() },
+      body: JSON.stringify({ isActive: data.isActive }),
+    });
+    if (!response.ok) {
+      throw new Error((await parseErrorDetail(response)) ?? "Could not update the partner");
+    }
+    return (await response.json()) as Partner;
+  });
+
+export const fetchInvitePreview = createServerFn({ method: "GET" })
+  .validator((token: string) => token)
+  .handler(async ({ data: token }): Promise<InvitePreview> => {
+    const response = await fetch(apiUrl(`/instructor-invites/${encodeURIComponent(token)}`));
+    if (!response.ok) {
+      throw new Error((await parseErrorDetail(response)) ?? "This invite could not be found");
+    }
+    return (await response.json()) as InvitePreview;
+  });
+
+export const acceptInstructorInvite = createServerFn({ method: "POST" })
+  .validator((input: { token: string } & AcceptInviteRequest) => input)
+  .handler(async ({ data }): Promise<MeResponse> => {
+    const { token, ...body } = data;
+    const response = await fetch(
+      apiUrl(`/instructor-invites/${encodeURIComponent(token)}/accept`),
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      },
+    );
+    if (!response.ok) {
+      throw new Error((await parseErrorDetail(response)) ?? "Could not accept this invite");
+    }
+    const session = (await response.json()) as AuthSessionResponse;
+    setSessionCookie(session.token);
+    return session.user;
+  });
+
+export const fetchMyInstructorAgreement = createServerFn({ method: "GET" }).handler(
+  async (): Promise<MyInstructorAgreementResponse> => {
+    const response = await fetch(apiUrl("/me/instructor/agreement"), { headers: authHeader() });
+    if (!response.ok) {
+      throw new Error(`Fetching your agreement failed with status ${String(response.status)}`);
+    }
+    return (await response.json()) as MyInstructorAgreementResponse;
+  },
+);
