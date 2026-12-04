@@ -111,7 +111,7 @@ export function CurriculumEditor({
                 previousCompleteLabel={
                   isFirstLessonOfModule ? "Previous module completed" : "Previous lesson completed"
                 }
-                quizPassLabel="Pass a quiz"
+                quizPassLabel="Pass the previous quiz"
                 firstItemMessage="This is the first lesson, so there is no earlier lesson or quiz to require."
               />
             </>
