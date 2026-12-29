@@ -48,15 +48,21 @@ export class AdminWhatsAppSessionController {
   @ApiOperation({ summary: "Get the dedicated WhatsApp number learners link to" })
   @ApiOkResponse({ type: WhatsAppLinkNumberDto })
   async getNumber(): Promise<WhatsAppLinkNumberDto> {
-    return { number: await this.linkNumberRepository.get() };
+    const info = await this.linkNumberRepository.get();
+    return { number: info?.number ?? null, updatedAt: info?.updatedAt.toISOString() ?? null };
   }
 
   @Put("number")
-  @ApiOperation({ summary: "Set the dedicated WhatsApp number learners link to" })
+  @ApiOperation({
+    summary:
+      "Set the dedicated WhatsApp number learners link to — restarts the session automatically if it's a different number",
+  })
   @ApiOkResponse({ type: WhatsAppLinkNumberDto })
   async setNumber(@Body() body: SetWhatsAppLinkNumberRequestDto): Promise<WhatsAppLinkNumberDto> {
     const normalized = normalizePhone(body.number);
     if (!normalized) throw new BadRequestException("Enter a valid phone number.");
-    return { number: await this.linkNumberRepository.set(normalized) };
+    const result = await this.linkNumberRepository.set(normalized);
+    if (result.changed) await this.wahaSession.restartSession();
+    return { number: result.number, updatedAt: result.updatedAt.toISOString() };
   }
 }

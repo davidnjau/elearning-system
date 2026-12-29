@@ -52,6 +52,7 @@ export type WhatsAppQr = z.infer<typeof WhatsAppQrSchema>;
 
 export const WhatsAppLinkNumberSchema = z.object({
   number: z.string().nullable(),
+  updatedAt: z.iso.datetime().nullable(),
 });
 export type WhatsAppLinkNumberValue = z.infer<typeof WhatsAppLinkNumberSchema>;
 

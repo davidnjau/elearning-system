@@ -68,7 +68,14 @@ function LinkNumberForm() {
         <div>
           <span className="eyebrow">Step 1</span>
           <h2>Dedicated WhatsApp number.</h2>
-          <p>Learners message this number to link their account. Change it any time.</p>
+          <p>Learners message this number to link their account.</p>
+          {numberQuery.data?.number && numberQuery.data.updatedAt && (
+            <p className="feature-note">
+              Currently {numberQuery.data.number} — added{" "}
+              {new Date(numberQuery.data.updatedAt).toLocaleString()}. Enter a different number
+              below and save to switch it — the QR will refresh automatically.
+            </p>
+          )}
         </div>
       </div>
       <form
@@ -96,7 +103,7 @@ function LinkNumberForm() {
             {setNumber.error.message}
           </div>
         )}
-        {setNumber.isSuccess && <p className="feature-note">Saved.</p>}
+        {setNumber.isSuccess && <p className="feature-note">Saved — scan the QR below.</p>}
       </form>
     </>
   );

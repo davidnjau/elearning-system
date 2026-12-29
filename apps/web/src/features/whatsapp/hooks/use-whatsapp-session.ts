@@ -40,9 +40,10 @@ export function useSetWhatsAppLinkNumber() {
   return useMutation({
     mutationFn: (input: SetWhatsAppLinkNumberRequest) => setWhatsAppLinkNumber({ data: input }),
     onSuccess: () => {
-      void queryClient.invalidateQueries({
-        queryKey: ["admin", "whatsapp", "session", "number"],
-      });
+      // The API auto-restarts the session when the number actually changes
+      // (a session's engine is tied to whatever number scanned its QR) — so
+      // status/QR need refetching here too, not just the number itself.
+      void queryClient.invalidateQueries({ queryKey: ["admin", "whatsapp", "session"] });
     },
   });
 }
