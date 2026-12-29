@@ -1,3 +1,4 @@
+import type { CourseStatus } from "@centop/contracts";
 import {
   Button,
   Dialog,
@@ -101,6 +102,7 @@ function StudioEditor({ instructorName }: { instructorName: string }) {
   const discardDraft = useDiscardDraft();
 
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingStatus, setEditingStatus] = useState<CourseStatus | null>(null);
   const [course, setCourse] = useState<CourseFormValues>(emptyCourseForm());
   const [modules, setModules] = useState<BuilderModule[]>([createDefaultModule()]);
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -138,6 +140,7 @@ function StudioEditor({ instructorName }: { instructorName: string }) {
   function resetForm() {
     skipNextAutosave.current = true;
     setEditingId(null);
+    setEditingStatus(null);
     setCourse(emptyCourseForm());
     setModules([createDefaultModule()]);
   }
@@ -150,6 +153,7 @@ function StudioEditor({ instructorName }: { instructorName: string }) {
         onSuccess: (created) => {
           skipNextAutosave.current = true;
           setEditingId(created.id);
+          setEditingStatus("DRAFT");
         },
       },
     );
@@ -160,6 +164,7 @@ function StudioEditor({ instructorName }: { instructorName: string }) {
     if (!draft) return;
     skipNextAutosave.current = true;
     setEditingId(draft.id);
+    setEditingStatus(draft.status);
     setCourse({
       title: draft.title,
       description: draft.description,
@@ -188,7 +193,9 @@ function StudioEditor({ instructorName }: { instructorName: string }) {
               }}
               placeholder="e.g. Climate-Smart Farming for a Changing Season"
             />
-            <span className="studio-status-pill">{editingId ? "Draft" : "New"}</span>
+            <span className="studio-status-pill">
+              {!editingId ? "New" : editingStatus === "PUBLISHED" ? "Published" : "Draft"}
+            </span>
             <Button
               type="button"
               variant="ghost"
@@ -201,7 +208,11 @@ function StudioEditor({ instructorName }: { instructorName: string }) {
             </Button>
             {editingId ? (
               <span className="studio-autosave-indicator">
-                {isSaving ? "Saving…" : "Saved in this browser"}
+                {isSaving
+                  ? "Saving…"
+                  : editingStatus === "PUBLISHED"
+                    ? "Saved — live for learners now"
+                    : "Saved in this browser"}
               </span>
             ) : (
               <Button disabled={!canSave || isSaving} onClick={handleCreate}>

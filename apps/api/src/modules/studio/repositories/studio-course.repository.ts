@@ -4,7 +4,7 @@ import type {
   StudioModule,
   StudioModulePatch,
 } from "@centop/contracts";
-import type { Prisma } from "@centop/db";
+import type { Lesson, Prisma } from "@centop/db";
 import { Injectable } from "@nestjs/common";
 
 import { PrismaService } from "../../../prisma/prisma.service.js";
@@ -36,46 +36,6 @@ const studioCourseInclude = {
 export type StudioCourseRecord = Prisma.CourseGetPayload<{ include: typeof studioCourseInclude }>;
 
 type ModuleWithLessons = Prisma.ModuleGetPayload<{ include: { lessons: true } }>;
-
-function buildLessonCreateInput(
-  lesson: StudioModule["lessons"][number],
-  lessonIndex: number,
-): Prisma.LessonCreateWithoutModuleInput {
-  return {
-    title: lesson.title,
-    type: lesson.type,
-    durationMinutes: lesson.durationMinutes,
-    position: lessonIndex,
-    isPreview: lesson.isPreview,
-    isRequired: lesson.isRequired,
-    content: lesson.content,
-    quiz: lesson.quiz
-      ? {
-          create: {
-            passMarkPct: lesson.quiz.passMarkPct,
-            maxAttempts: lesson.quiz.maxAttempts ?? null,
-            cooldownMinutes: lesson.quiz.cooldownMinutes,
-            timeLimitMinutes: lesson.quiz.timeLimitMinutes ?? null,
-            shuffleQuestions: lesson.quiz.shuffleQuestions,
-            shuffleOptions: lesson.quiz.shuffleOptions,
-            questionsPerAttempt: lesson.quiz.questionsPerAttempt ?? null,
-            revealAnswers: lesson.quiz.revealAnswers,
-            questions: {
-              create: lesson.quiz.questions.map((question, questionIndex) => ({
-                position: questionIndex,
-                type: question.type,
-                prompt: question.prompt,
-                options: question.options,
-                correct: question.correct,
-                points: question.points,
-                explanation: question.explanation ?? null,
-              })),
-            },
-          },
-        }
-      : undefined,
-  };
-}
 
 function buildGateCreateInput(
   gate: StudioModule["gates"][number],
@@ -164,7 +124,7 @@ export class StudioCourseRepository {
       });
       const versionId = course.versions[0]?.id;
       if (versionId) {
-        await this.writeModulesAndGates(tx, versionId, modules);
+        await this.writeModules(tx, versionId, modules, []);
       }
       return course.id;
     });
@@ -204,61 +164,157 @@ export class StudioCourseRepository {
     });
   }
 
-  /// Delete + recreate the draft's modules/lessons/quizzes/gates — safe
-  /// because nothing is published yet, so there's no immutable snapshot to
-  /// preserve. Every lesson/quiz gets a brand-new id on every save; gates
-  /// no longer reference a quiz id at all (see evaluate-gates.domain.ts —
-  /// QUIZ_PASS targets are resolved by position at evaluation time).
+  /// Upserts modules/lessons by their existing id instead of delete+recreate
+  /// — a module/lesson that already exists keeps its database id, so
+  /// LessonProgress/QuizAttempt/UnlockRequest rows tied to it (real learner
+  /// data once a course is published and enrolled) survive an instructor's
+  /// edit. Only modules/lessons genuinely removed from the payload get
+  /// deleted (expected: a learner's progress on a lesson that no longer
+  /// exists has nothing left to point at). Brand-new modules/lessons (no
+  /// `id`, or an id that doesn't match anything in this course version) are
+  /// created fresh, same as before. Gates are still delete+recreate per
+  /// module/lesson, matching updateModule/updateLesson's existing behavior
+  /// below — unlike lesson progress, no QA report has flagged gate-id churn
+  /// as user-visible, so that's left as-is rather than widening this fix.
   async replaceCurriculum(courseVersionId: string, modules: StudioModule[]): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
-      await tx.module.deleteMany({ where: { courseVersionId } });
-      await this.writeModulesAndGates(tx, courseVersionId, modules);
+      const existingModules = await tx.module.findMany({
+        where: { courseVersionId },
+        include: { lessons: true },
+      });
+
+      const incomingModuleIds = new Set(
+        modules.map((m) => m.id).filter((id): id is string => Boolean(id)),
+      );
+      const moduleIdsToDelete = existingModules
+        .filter((m) => !incomingModuleIds.has(m.id))
+        .map((m) => m.id);
+      if (moduleIdsToDelete.length > 0) {
+        await tx.module.deleteMany({ where: { id: { in: moduleIdsToDelete } } });
+      }
+
+      await this.writeModules(tx, courseVersionId, modules, existingModules);
     });
   }
 
-  private async writeModulesAndGates(
+  /// Shared by create() (existingModules is always []) and replaceCurriculum()
+  /// (existingModules is whatever the course version already has) — the
+  /// per-module/lesson upsert logic is identical either way, only the
+  /// "what already exists" input differs.
+  private async writeModules(
     tx: Prisma.TransactionClient,
     courseVersionId: string,
     modules: StudioModule[],
+    existingModules: ModuleWithLessons[],
   ): Promise<void> {
-    const createdModules: { input: StudioModule; created: ModuleWithLessons }[] = [];
-    for (const [moduleIndex, courseModule] of modules.entries()) {
-      const created = await tx.module.create({
-        data: {
-          courseVersionId,
-          title: courseModule.title,
-          summary: courseModule.summary ?? null,
-          position: moduleIndex,
-          lessons: {
-            create: courseModule.lessons.map((lesson, lessonIndex) =>
-              buildLessonCreateInput(lesson, lessonIndex),
-            ),
-          },
-        },
-        include: { lessons: true },
-      });
-      createdModules.push({ input: courseModule, created });
+    const existingModuleById = new Map(existingModules.map((m) => [m.id, m]));
+
+    for (const [moduleIndex, moduleInput] of modules.entries()) {
+      const existingModule = moduleInput.id ? existingModuleById.get(moduleInput.id) : undefined;
+      const moduleData = {
+        title: moduleInput.title,
+        summary: moduleInput.summary ?? null,
+        position: moduleIndex,
+      };
+
+      let moduleId: string;
+      if (existingModule) {
+        moduleId = existingModule.id;
+        await tx.module.update({ where: { id: moduleId }, data: moduleData });
+      } else {
+        moduleId = (await tx.module.create({ data: { courseVersionId, ...moduleData } })).id;
+      }
+
+      await tx.gate.deleteMany({ where: { moduleId } });
+      if (moduleInput.gates.length > 0) {
+        await tx.gate.createMany({
+          data: moduleInput.gates.map((gate) =>
+            buildGateCreateInput(gate, { targetType: "MODULE", moduleId }),
+          ),
+        });
+      }
+
+      await this.writeLessons(tx, moduleId, moduleInput.lessons, existingModule?.lessons ?? []);
+    }
+  }
+
+  private async writeLessons(
+    tx: Prisma.TransactionClient,
+    moduleId: string,
+    lessons: StudioModule["lessons"],
+    existingLessons: Lesson[],
+  ): Promise<void> {
+    const existingById = new Map(existingLessons.map((l) => [l.id, l]));
+    const incomingIds = new Set(lessons.map((l) => l.id).filter((id): id is string => Boolean(id)));
+    const toDelete = existingLessons.filter((l) => !incomingIds.has(l.id)).map((l) => l.id);
+    if (toDelete.length > 0) {
+      await tx.lesson.deleteMany({ where: { id: { in: toDelete } } });
     }
 
-    const gateRows: Prisma.GateCreateManyInput[] = [];
-    for (const { input, created } of createdModules) {
-      gateRows.push(
-        ...input.gates.map((gate) =>
-          buildGateCreateInput(gate, { targetType: "MODULE", moduleId: created.id }),
-        ),
-      );
-      input.lessons.forEach((lessonInput, lessonIndex) => {
-        const createdLesson = created.lessons[lessonIndex];
-        if (!createdLesson) return;
-        gateRows.push(
-          ...lessonInput.gates.map((gate) =>
-            buildGateCreateInput(gate, { targetType: "LESSON", lessonId: createdLesson.id }),
+    for (const [lessonIndex, lessonInput] of lessons.entries()) {
+      const existingLesson = lessonInput.id ? existingById.get(lessonInput.id) : undefined;
+      const lessonData = {
+        title: lessonInput.title,
+        type: lessonInput.type,
+        durationMinutes: lessonInput.durationMinutes,
+        position: lessonIndex,
+        isPreview: lessonInput.isPreview,
+        isRequired: lessonInput.isRequired,
+        content: lessonInput.content,
+      };
+
+      let lessonId: string;
+      if (existingLesson) {
+        lessonId = existingLesson.id;
+        await tx.lesson.update({ where: { id: lessonId }, data: lessonData });
+      } else {
+        lessonId = (await tx.lesson.create({ data: { moduleId, ...lessonData } })).id;
+      }
+
+      await tx.gate.deleteMany({ where: { lessonId } });
+      if (lessonInput.gates.length > 0) {
+        await tx.gate.createMany({
+          data: lessonInput.gates.map((gate) =>
+            buildGateCreateInput(gate, { targetType: "LESSON", lessonId }),
           ),
-        );
-      });
-    }
-    if (gateRows.length > 0) {
-      await tx.gate.createMany({ data: gateRows });
+        });
+      }
+
+      const existingQuiz = existingLesson
+        ? await tx.quiz.findUnique({ where: { lessonId } })
+        : null;
+      if (lessonInput.quiz) {
+        const quiz = lessonInput.quiz;
+        if (existingQuiz) {
+          await tx.question.deleteMany({ where: { quizId: existingQuiz.id } });
+        }
+        const scalarData = {
+          passMarkPct: quiz.passMarkPct,
+          maxAttempts: quiz.maxAttempts ?? null,
+          cooldownMinutes: quiz.cooldownMinutes,
+          timeLimitMinutes: quiz.timeLimitMinutes ?? null,
+          shuffleQuestions: quiz.shuffleQuestions,
+          shuffleOptions: quiz.shuffleOptions,
+          questionsPerAttempt: quiz.questionsPerAttempt ?? null,
+          revealAnswers: quiz.revealAnswers,
+        };
+        const questionCreates = quiz.questions.map((question, questionIndex) => ({
+          position: questionIndex,
+          type: question.type,
+          prompt: question.prompt,
+          options: question.options,
+          correct: question.correct,
+          points: question.points,
+          explanation: question.explanation ?? null,
+        }));
+        await tx.quiz.upsert({
+          where: { lessonId },
+          create: { lessonId, ...scalarData, questions: { create: questionCreates } },
+          update: { ...scalarData, questions: { create: questionCreates } },
+        });
+      } else if (existingQuiz) {
+        await tx.quiz.delete({ where: { lessonId } });
+      }
     }
   }
 
