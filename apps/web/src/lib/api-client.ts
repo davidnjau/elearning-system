@@ -2,6 +2,7 @@ import type {
   AcceptInviteRequest,
   AdminCourseListQuery,
   AdminCourseSummary,
+  AdminDashboardResponse,
   AdminFinanceSummary,
   AdminInstructorDetail,
   AdminInstructorListQuery,
@@ -1047,6 +1048,16 @@ export const fetchAdminFinanceSummary = createServerFn({ method: "GET" }).handle
       throw new Error(`Fetching finance summary failed with status ${String(response.status)}`);
     }
     return (await response.json()) as AdminFinanceSummary;
+  },
+);
+
+export const fetchAdminDashboard = createServerFn({ method: "GET" }).handler(
+  async (): Promise<AdminDashboardResponse> => {
+    const response = await fetch(apiUrl("/admin/dashboard"), { headers: authHeader() });
+    if (!response.ok) {
+      throw new Error(`Fetching admin dashboard failed with status ${String(response.status)}`);
+    }
+    return (await response.json()) as AdminDashboardResponse;
   },
 );
 

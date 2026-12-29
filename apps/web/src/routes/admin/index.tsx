@@ -12,6 +12,11 @@ import {
 
 import { AppPageFrame } from "../../components/app-page-frame.js";
 import { AdminOnlyFallback, requireSignedIn } from "../../features/admin/admin-gate.js";
+import { AdminDashboardOverview } from "../../features/admin/dashboard/components/dashboard-overview.js";
+import {
+  adminDashboardQueryOptions,
+  useAdminDashboard,
+} from "../../features/admin/dashboard/hooks/use-admin-dashboard.js";
 
 const SECTIONS = [
   {
@@ -68,6 +73,12 @@ export const Route = createFileRoute("/admin/")({
   beforeLoad: ({ context, location }) => {
     requireSignedIn(context, location);
   },
+  loader: ({ context }) => {
+    if (context.user?.roles.includes("ADMIN")) {
+      return context.queryClient.query(adminDashboardQueryOptions);
+    }
+    return undefined;
+  },
   head: () => ({ meta: [{ title: "Admin · CENTOP ACADEMY" }] }),
   component: AdminHubPage,
 });
@@ -87,6 +98,8 @@ function AdminHubPage() {
           </div>
         </div>
 
+        <AdminDashboardSection />
+
         <div className="admin-panel">
           <div className="dashboard-goal-list">
             {SECTIONS.map(({ to, icon: Icon, title, copy }) => (
@@ -103,4 +116,10 @@ function AdminHubPage() {
       </section>
     </AppPageFrame>
   );
+}
+
+function AdminDashboardSection() {
+  const { data: dashboard } = useAdminDashboard();
+  if (!dashboard) return <p className="feature-note">Loading dashboard…</p>;
+  return <AdminDashboardOverview dashboard={dashboard} />;
 }

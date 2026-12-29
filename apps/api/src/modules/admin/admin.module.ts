@@ -3,6 +3,7 @@ import { Module } from "@nestjs/common";
 import { AuthModule } from "../auth/auth.module.js";
 
 import { AdminCoursesController } from "./controllers/admin-courses.controller.js";
+import { AdminDashboardController } from "./controllers/admin-dashboard.controller.js";
 import { AdminFinanceController } from "./controllers/admin-finance.controller.js";
 import { AdminInstructorsController } from "./controllers/admin-instructors.controller.js";
 import { AdminLearnersController } from "./controllers/admin-learners.controller.js";
@@ -10,6 +11,7 @@ import { AdminPartnersController } from "./controllers/admin-partners.controller
 import { InstructorInvitesController } from "./controllers/instructor-invites.controller.js";
 import { MyInstructorController } from "./controllers/my-instructor.controller.js";
 import { AdminCourseRepository } from "./repositories/admin-course.repository.js";
+import { AdminDashboardRepository } from "./repositories/admin-dashboard.repository.js";
 import { AdminFinanceRepository } from "./repositories/admin-finance.repository.js";
 import { AdminInstructorRepository } from "./repositories/admin-instructor.repository.js";
 import { AdminLearnerRepository } from "./repositories/admin-learner.repository.js";
@@ -17,6 +19,7 @@ import { InstructorAgreementRepository } from "./repositories/instructor-agreeme
 import { InstructorInviteRepository } from "./repositories/instructor-invite.repository.js";
 import { PartnerRepository } from "./repositories/partner.repository.js";
 import { AdminCoursesService } from "./services/admin-courses.service.js";
+import { AdminDashboardService } from "./services/admin-dashboard.service.js";
 import { AdminFinanceService } from "./services/admin-finance.service.js";
 import { AdminInstructorsService } from "./services/admin-instructors.service.js";
 import { AdminLearnersService } from "./services/admin-learners.service.js";
@@ -34,6 +37,7 @@ import { PartnersService } from "./services/partners.service.js";
     AdminLearnersController,
     AdminCoursesController,
     AdminFinanceController,
+    AdminDashboardController,
   ],
   providers: [
     AdminInstructorsService,
@@ -50,6 +54,8 @@ import { PartnersService } from "./services/partners.service.js";
     AdminCourseRepository,
     AdminFinanceService,
     AdminFinanceRepository,
+    AdminDashboardService,
+    AdminDashboardRepository,
   ],
 })
 export class AdminModule {}
