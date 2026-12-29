@@ -2,22 +2,32 @@
 
 A practical, sustainability-focused e-learning platform for Africa (Agriculture, Sustainability, Business skills). See `CENTOP Academy — Complete Build Prompt.md` for the full product/technical spec; see `CLAUDE.md` for a condensed orientation.
 
-Status: Phase 1 skeleton — monorepo tooling, CI, Docker Compose, and a health-check vertical slice (web → API → Postgres, worker → Redis) are wired and verified. The pixel-matched UI, real seed data, and caching logic are still outstanding.
+## Status
+
+Well past the Phase 1 skeleton now. Built and live on a testing VPS:
+
+- **Learner-facing**: auth (email/password, optional phone at sign-up), course catalogue, checkout, course player (gated lessons, quizzes, certificates), dashboard.
+- **Instructor-facing**: course builder/studio, approvals inbox, earnings/agreement view.
+- **Admin**: instructor onboarding + commission terms, partners, **all learners** (view, suspend/reactivate), **all courses** (publish/archive/feature) — see `/admin` for the hub linking every section.
+- **WhatsApp**: a self-hosted gateway (WAHA, `NOWEB` engine) learners can link to get reminders and course updates, and admins can broadcast new offers through. Admin manages the link itself (set the number, scan the QR, restart if it drops) from `/link-whatsapp`.
+- **Deployed**: live on a Namecheap VPS, reachable today at `http://159.198.66.56` while DNS for `centop.centafrique.com` is still pointed at a previous site — see "Deploying" below.
+
+Still outstanding: the file-gateway app (private storage streaming proxy), real certificate PDFs, and the settlement/payout engine.
 
 ## Stack
 
 pnpm workspaces + Turborepo, TypeScript strict.
 
-- `apps/web` — TanStack Start (React 19, Vite, SSR), Tailwind v4 + shadcn/ui.
-- `apps/api` — NestJS 11 + Fastify, Prisma, Zod (nestjs-zod), Swagger, Pino.
-- `apps/worker` — NestJS standalone app, BullMQ.
-- `packages/contracts` — Zod schemas + orval-generated API client.
+- `apps/web` — TanStack Start (React 19, Vite, SSR), Tailwind v4 + shadcn/ui. Rendering layer only — every API call goes through this app's own server, the browser never calls `apps/api` directly.
+- `apps/api` — NestJS 11 + Fastify, Prisma, Zod (nestjs-zod), Swagger, Pino. Controller → service → repository → domain layering.
+- `apps/worker` — NestJS standalone app, BullMQ (WhatsApp sends, heartbeat) + cron (inactivity nudges).
+- `packages/contracts` — Zod schemas + orval-generated API client, shared by web and api.
 - `packages/db` — Prisma schema, migrations, seed.
-- `packages/ui` — shared design-system components.
+- `packages/ui` — shared design-system components and styles.
 - `packages/config` — shared ESLint/TypeScript/Prettier/Vitest presets.
-- `apps/file-gateway` (not yet scaffolded) — dedicated auth'd streaming proxy for private files, lands with the storage/course-player work.
+- `apps/file-gateway` (not yet scaffolded) — dedicated auth'd streaming proxy for private files, lands with the storage/course-player hardening work.
 
-File storage is self-hosted (SeaweedFS in production, Garage as a supported alternative) behind one `StoragePort` interface — no AWS/Cloudflare R2. Local dev runs a single-container SeaweedFS plus ClamAV for upload scanning.
+Self-hosted infra, no AWS/Cloudflare R2 dependency: PostgreSQL, Redis, Meilisearch, SeaweedFS (S3-compatible storage), ClamAV (upload scanning), Mailpit (dev email capture), WAHA (WhatsApp gateway), Caddy (reverse proxy + automatic HTTPS in production).
 
 ## Prerequisites
 
@@ -37,7 +47,7 @@ pnpm install
 Bring up infra in containers, run the apps on the host:
 
 ```bash
-docker compose up -d postgres redis meilisearch seaweedfs clamav mailpit
+docker compose up -d postgres redis meilisearch seaweedfs clamav mailpit waha
 pnpm --filter @centop/db db:generate
 pnpm --filter @centop/db db:migrate
 pnpm --filter @centop/db db:seed
@@ -47,6 +57,8 @@ pnpm dev
 - Web: http://localhost:3000
 - API: http://localhost:3001 (Swagger docs at `/api/docs`)
 
+`docker-compose.override.yml` auto-loads alongside the base file and publishes all the dev-convenience ports (Postgres, Redis, Meilisearch, etc.) — it's what makes `localhost:5435` etc. reachable above. On Apple Silicon, also set `WAHA_IMAGE=devlikeapro/waha:arm` in `.env`.
+
 ### Full-stack smoke test
 
 Everything — infra and apps — in containers:
@@ -55,17 +67,55 @@ Everything — infra and apps — in containers:
 docker compose up --build
 ```
 
+## Deploying
+
+### Automatic (GitHub Actions)
+
+`.github/workflows/ci.yml`'s `docker-build`/`deploy` jobs run on every push to `main`: build & push `api`/`worker`/`web` images to GHCR, then SSH into the VPS and `pull` + `up -d` + `prisma migrate deploy`. No build happens on the VPS itself. Needs three repo secrets already configured: `VPS_HOST`, `VPS_USER`, `DEPLOY_SSH_KEY` (a dedicated deploy-only key, separate from any key used for interactive access).
+
+### First-time server setup
+
+`deploy/bootstrap-server.sh` captures everything a fresh Ubuntu/Debian VPS needs — Docker install, firewall (22/80/443 only), repo clone. Run it once on a new box, then fill in `.env` with real secrets (see its own printed instructions) and point your domain's DNS at the server.
+
+### Manual deploy (fallback, or a from-scratch box before CI/CD is wired up)
+
+```bash
+cd /opt/centop   # or wherever the repo is cloned on the server
+git pull origin main
+docker compose -f docker-compose.yml -f docker-compose.prod.yml build   # only needed if not using GHCR images
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+docker compose -f docker-compose.yml -f docker-compose.prod.yml \
+  exec -w /repo/packages/db api npx prisma migrate deploy
+```
+
+### Compose file layering
+
+- `docker-compose.yml` — base. Every service, no ports published (safe to run on a public box as-is).
+- `docker-compose.override.yml` — auto-loaded locally, adds back every dev-convenience port.
+- `docker-compose.prod.yml` — explicit `-f`, adds Caddy (the only publicly reachable service — automatic HTTPS from the `Caddyfile`) and points `api`/`worker`/`web` at their GHCR images instead of a local build.
+
 ## Common commands
 
-| Command                                    | What it does                                                             |
-| ------------------------------------------ | ------------------------------------------------------------------------ |
-| `pnpm lint`                                | Lint every workspace (flat ESLint configs from `packages/config`)        |
-| `pnpm typecheck`                           | Typecheck every workspace                                                |
-| `pnpm test`                                | Run Vitest across every workspace                                        |
-| `pnpm build`                               | Build every workspace                                                    |
-| `pnpm --filter <name> <script>`            | Run a script in one workspace, e.g. `pnpm --filter @centop/api test:e2e` |
-| `pnpm --filter @centop/db db:studio`       | Open Prisma Studio                                                       |
-| `pnpm --filter @centop/contracts generate` | Regenerate the orval API client (needs `apps/api` running)               |
+| Command                                      | What it does                                                             |
+| -------------------------------------------- | ------------------------------------------------------------------------ |
+| `pnpm lint`                                  | Lint every workspace (flat ESLint configs from `packages/config`)        |
+| `pnpm typecheck`                             | Typecheck every workspace                                                |
+| `pnpm test`                                  | Run Vitest across every workspace                                        |
+| `pnpm build`                                 | Build every workspace                                                    |
+| `pnpm --filter <name> <script>`              | Run a script in one workspace, e.g. `pnpm --filter @centop/api test:e2e` |
+| `pnpm --filter @centop/db db:studio`         | Open Prisma Studio                                                       |
+| `pnpm --filter @centop/db db:migrate`        | Interactive migration (dev only)                                         |
+| `pnpm --filter @centop/db db:migrate:deploy` | Non-interactive migration apply (what prod/CI uses)                      |
+| `pnpm --filter @centop/contracts generate`   | Regenerate the orval API client (needs `apps/api` running)               |
+
+## WhatsApp
+
+Self-hosted via [WAHA](https://waha.devlike.pro) (`NOWEB` engine — no embedded browser, talks to WhatsApp's protocol directly), not Meta's official Business Cloud API. Two unrelated things both get called "linking":
+
+1. **The app ↔ WhatsApp** (admin, once): set the dedicated number and scan a QR at `/link-whatsapp`. This is what lets the app send/receive at all.
+2. **A learner ↔ their account** (self-serve, per learner): either provided at sign-up (taken as-entered, unverified), or linked later from `/account` via a short-lived code sent back as a WhatsApp message — proves both "signed in on the web" and "this phone sent that code," since WhatsApp alone only proves the latter.
+
+Every outbound send goes through one durable queue (`WhatsAppSend` → BullMQ → `apps/worker`'s `outbound.processor.ts`) — nothing else is allowed to call WAHA directly for sending. Keeps sends paced, capped, and auditable regardless of how many features end up sending messages.
 
 ## Ports
 
@@ -81,7 +131,7 @@ docker compose up --build
 | clamav                 | 3310 |
 | mailpit UI             | 8026 |
 
-Postgres/redis ports are shifted from their 5432/6379 defaults to avoid clashing with other local projects — see `docker-compose.yml`.
+Postgres/redis ports are shifted from their 5432/6379 defaults to avoid clashing with other local projects. These are only published locally, via `docker-compose.override.yml` — see "Compose file layering" above.
 
 ## Git hooks
 

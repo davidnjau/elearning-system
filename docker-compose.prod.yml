@@ -1,9 +1,23 @@
-# Applied via explicit -f alongside docker-compose.yml for a public deploy:
-#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+# Applied via explicit -f alongside docker-compose.yml for a public deploy.
+# Normal path is CI-driven (.github/workflows/deploy.yml builds these three
+# images on every push to main and pushes them to GHCR; the deploy step then
+# just runs `docker compose ... pull && up -d` on the VPS — no build on the
+# VPS itself, no need for its CPU to be build-capable). Manual fallback:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml build
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
 # Adds the public-facing reverse proxy/TLS terminator. Combined with
-# docker-compose.yml publishing no ports itself, this is the only service
+# docker-compose.yml publishing no ports itself, Caddy is the only service
 # reachable from outside the host.
 services:
+  api:
+    image: ghcr.io/davidnjau/elearning-system-api:latest
+
+  worker:
+    image: ghcr.io/davidnjau/elearning-system-worker:latest
+
+  web:
+    image: ghcr.io/davidnjau/elearning-system-web:latest
+
   caddy:
     image: caddy:2
     restart: unless-stopped
