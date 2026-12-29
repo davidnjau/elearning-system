@@ -31,9 +31,20 @@ function CourseRow({ course }: { course: AdminCourseSummary }) {
           {course.enrollmentCount} learner{course.enrollmentCount === 1 ? "" : "s"}
         </span>
       </div>
-      <span className={`approval-status admin-status-${course.status.toLowerCase()}`}>
-        {course.status.toLowerCase().replace("_", " ")}
-      </span>
+      <button
+        type="button"
+        className={`approval-status admin-status-${course.status.toLowerCase()} admin-status-toggle`}
+        disabled={updateStatus.isPending}
+        title={course.status === "PUBLISHED" ? "Click to deactivate" : "Click to activate"}
+        onClick={() => {
+          updateStatus.mutate({
+            id: course.id,
+            status: course.status === "PUBLISHED" ? "DEACTIVATED" : "PUBLISHED",
+          });
+        }}
+      >
+        {course.status === "PUBLISHED" ? "active" : course.status.toLowerCase().replace("_", " ")}
+      </button>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <button

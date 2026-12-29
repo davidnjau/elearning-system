@@ -814,6 +814,19 @@ export const fetchPartners = createServerFn({ method: "GET" })
     return (await response.json()) as Partner[];
   });
 
+export const fetchAdminPartner = createServerFn({ method: "GET" })
+  .validator((id: string) => id)
+  .handler(async ({ data: id }): Promise<Partner | null> => {
+    const response = await fetch(apiUrl(`/admin/partners/${encodeURIComponent(id)}`), {
+      headers: authHeader(),
+    });
+    if (response.status === 404) return null;
+    if (!response.ok) {
+      throw new Error(`Fetching partner "${id}" failed with status ${String(response.status)}`);
+    }
+    return (await response.json()) as Partner;
+  });
+
 export const createPartner = createServerFn({ method: "POST" })
   .validator((input: PartnerInput) => input)
   .handler(async ({ data }): Promise<Partner> => {

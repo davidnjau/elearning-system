@@ -1,5 +1,6 @@
 import type { Partner } from "@centop/contracts";
 import { Button } from "@centop/ui";
+import { Link } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
 import { useState } from "react";
 
@@ -27,6 +28,11 @@ function PartnerRow({ partner }: { partner: Partner }) {
         </small>
       </div>
       <div className="studio-draft-actions">
+        <Button variant="ghost" size="sm" asChild>
+          <Link to="/admin/partners/$id" params={{ id: partner.id }}>
+            Instructors
+          </Link>
+        </Button>
         <Button
           variant="ghost"
           size="sm"

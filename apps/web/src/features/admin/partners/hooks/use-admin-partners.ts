@@ -3,6 +3,7 @@ import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/r
 
 import {
   createPartner,
+  fetchAdminPartner,
   fetchPartners,
   setPartnerStatus,
   updatePartner,
@@ -17,6 +18,17 @@ export function partnersQueryOptions(filter: PartnerListQuery = {}) {
 
 export function useAdminPartners(filter: PartnerListQuery = {}) {
   return useQuery(partnersQueryOptions(filter));
+}
+
+export function adminPartnerQueryOptions(id: string) {
+  return queryOptions({
+    queryKey: ["admin", "partners", id],
+    queryFn: () => fetchAdminPartner({ data: id }),
+  });
+}
+
+export function useAdminPartner(id: string) {
+  return useQuery(adminPartnerQueryOptions(id));
 }
 
 function useInvalidatePartners() {
