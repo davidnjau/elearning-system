@@ -28,6 +28,12 @@ interface RegisterContext {
 export interface InboundWhatsAppMessage {
   chatId: string;
   body: string;
+  /// The sender's real phone-based JID, when WhatsApp routed this message
+  /// through its privacy-preserving "LID" addressing (chatId looks like
+  /// "123456@lid" instead of a phone number) — resolved by the webhook
+  /// controller from the payload's _data.key.remoteJidAlt. Still reply to
+  /// chatId as-is; this only affects which User we look the sender up as.
+  phoneOverride?: string;
 }
 
 /// The per-message handler — mirrors the reference bot's handleInboundDm
@@ -48,7 +54,7 @@ export class ConversationService {
   ) {}
 
   async handleInbound(msg: InboundWhatsAppMessage): Promise<void> {
-    const phone = normalizePhone(chatIdToPhone(msg.chatId));
+    const phone = normalizePhone(msg.phoneOverride ?? chatIdToPhone(msg.chatId));
     if (!phone) return;
 
     const user = await this.userAuthRepository.findByPhone(phone);

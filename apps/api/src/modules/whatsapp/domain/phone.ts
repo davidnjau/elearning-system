@@ -3,6 +3,7 @@
 export function normalizePhone(input: string): string | null {
   let digits = input.trim();
   if (digits.endsWith("@c.us")) digits = digits.slice(0, -"@c.us".length);
+  else if (digits.endsWith("@s.whatsapp.net")) digits = digits.slice(0, -"@s.whatsapp.net".length);
   digits = digits.replace(/[\s().-]|^\+/g, "");
   if (digits.startsWith("00")) digits = digits.slice(2);
   if (!/^\d{7,15}$/.test(digits)) return null;

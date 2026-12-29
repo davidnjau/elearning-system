@@ -2,6 +2,7 @@ import { Controller, Headers, HttpCode, Post, Req, UnauthorizedException } from 
 import { ApiExcludeController } from "@nestjs/swagger";
 import type { FastifyRequest } from "fastify";
 
+import { normalizePhone } from "../domain/phone.js";
 import { verifyWebhookHmac } from "../domain/webhook-hmac.js";
 import { WhatsAppMessageRepository } from "../repositories/whatsapp-message.repository.js";
 import { WhatsAppWebhookEventRepository } from "../repositories/whatsapp-webhook-event.repository.js";
@@ -17,6 +18,12 @@ interface WahaMessagePayload {
   fromMe?: boolean | null;
   body?: string | null;
   hasMedia?: boolean | null;
+  /// Present when WhatsApp routed this message through its privacy-
+  /// preserving "LID" addressing — `from` looks like "123456@lid" instead
+  /// of a phone-based JID, and the sender's real number shows up here as
+  /// e.g. "254716060198@s.whatsapp.net" (not always present, depends on
+  /// whether WAHA/Baileys has resolved the LID<->phone mapping yet).
+  _data?: { key?: { remoteJidAlt?: string | null } };
 }
 
 interface WahaAckPayload {
@@ -97,7 +104,14 @@ export class WhatsAppWebhookController {
         body: msg.body ?? null,
       });
     }
-    await this.conversationService.handleInbound({ chatId: msg.from, body: msg.body ?? "" });
+    const phoneOverride = msg.from.endsWith("@lid")
+      ? (normalizePhone(msg._data?.key?.remoteJidAlt ?? "") ?? undefined)
+      : undefined;
+    await this.conversationService.handleInbound({
+      chatId: msg.from,
+      body: msg.body ?? "",
+      phoneOverride,
+    });
   }
 
   private async handleAck(payload: unknown): Promise<void> {
