@@ -8,7 +8,7 @@
     "build": "vite build",
     "start": "vite preview --port 3000 --host 0.0.0.0",
     "routes:generate": "tsr generate",
-    "lint": "eslint .",
+    "lint": "pnpm routes:generate && eslint .",
     "typecheck": "pnpm routes:generate && tsc -p tsconfig.json --noEmit",
     "test": "vitest run"
   },
