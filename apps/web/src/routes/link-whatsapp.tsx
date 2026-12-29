@@ -1,6 +1,6 @@
-import { Button } from "@centop/ui";
+import { Button, Input, Label } from "@centop/ui";
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 
 import { AppPageFrame } from "../components/app-page-frame.js";
 import { AdminOnlyFallback, requireSignedIn } from "../features/admin/admin-gate.js";
@@ -36,8 +36,12 @@ function LinkWhatsAppPage() {
       <section className="academy-feature wrap">
         <span className="eyebrow">Admin</span>
         <h1>Link WhatsApp.</h1>
-        <LinkNumberForm />
-        <WhatsAppLinkPanel />
+        <div className="admin-panel">
+          <LinkNumberForm />
+        </div>
+        <div className="admin-panel">
+          <WhatsAppLinkPanel />
+        </div>
       </section>
     </AppPageFrame>
   );
@@ -48,6 +52,7 @@ function LinkNumberForm() {
   const setNumber = useSetWhatsAppLinkNumber();
   const [value, setValue] = useState("");
   const [syncedAt, setSyncedAt] = useState(0);
+  const numberId = useId();
 
   // Adjusts local input state when fresh server data arrives (initial load,
   // or after a save normalizes the number) — done during render rather than
@@ -58,35 +63,51 @@ function LinkNumberForm() {
   }
 
   return (
-    <form
-      onSubmit={(event) => {
-        event.preventDefault();
-        setNumber.mutate({ number: value });
-      }}
-    >
-      <label htmlFor="wa-link-number">Dedicated WhatsApp number</label>
-      <input
-        id="wa-link-number"
-        type="tel"
-        placeholder="e.g. 0737107001"
-        value={value}
-        onChange={(event) => {
-          setValue(event.target.value);
+    <>
+      <div className="dashboard-section-title">
+        <div>
+          <span className="eyebrow">Step 1</span>
+          <h2>Dedicated WhatsApp number.</h2>
+          <p>Learners message this number to link their account. Change it any time.</p>
+        </div>
+      </div>
+      <form
+        className="builder-field"
+        onSubmit={(event) => {
+          event.preventDefault();
+          setNumber.mutate({ number: value });
         }}
-      />
-      <Button type="submit" disabled={setNumber.isPending || !value}>
-        {setNumber.isPending ? "Saving…" : "Save number"}
-      </Button>
-      {setNumber.isError && <p role="alert">{setNumber.error.message}</p>}
-      {setNumber.isSuccess && <p>Saved.</p>}
-    </form>
+      >
+        <Label htmlFor={numberId}>Phone number</Label>
+        <Input
+          id={numberId}
+          type="tel"
+          placeholder="e.g. 0737107001"
+          value={value}
+          onChange={(event) => {
+            setValue(event.target.value);
+          }}
+        />
+        <Button type="submit" disabled={setNumber.isPending || !value}>
+          {setNumber.isPending ? "Saving…" : "Save number"}
+        </Button>
+        {setNumber.isError && (
+          <div className="auth-card-error" role="alert">
+            {setNumber.error.message}
+          </div>
+        )}
+        {setNumber.isSuccess && <p className="feature-note">Saved.</p>}
+      </form>
+    </>
   );
 }
 
 function WhatsAppLinkPanel() {
+  const numberQuery = useWhatsAppLinkNumber();
+  const hasNumber = Boolean(numberQuery.data?.number);
   const statusQuery = useWhatsAppSessionStatus();
   const linked = statusQuery.data?.status === LINKED_STATUS;
-  const qrQuery = useWhatsAppQr(!linked);
+  const qrQuery = useWhatsAppQr(hasNumber && !linked);
   const restart = useRestartWhatsAppSession();
   const [secondsLeft, setSecondsLeft] = useState(QR_VALIDITY_SECONDS);
   const [syncedAt, setSyncedAt] = useState(0);
@@ -99,20 +120,27 @@ function WhatsAppLinkPanel() {
   }
 
   useEffect(() => {
-    if (linked) return;
+    if (!hasNumber || linked) return;
     const interval = setInterval(() => {
       setSecondsLeft((seconds) => Math.max(0, seconds - 1));
     }, 1000);
     return () => {
       clearInterval(interval);
     };
-  }, [linked]);
+  }, [hasNumber, linked]);
 
   return (
     <>
+      <div className="dashboard-section-title">
+        <div>
+          <span className="eyebrow">Step 2</span>
+          <h2>Scan to link.</h2>
+        </div>
+      </div>
       <p>Status: {statusQuery.data?.status ?? "Loading…"}</p>
-      {linked && <p>WhatsApp is linked and ready to send/receive messages.</p>}
-      {!linked && qrQuery.data?.qrDataUrl && (
+      {!hasNumber && <p className="feature-note">Add a WhatsApp number above to get a QR code.</p>}
+      {hasNumber && linked && <p>WhatsApp is linked and ready to send/receive messages.</p>}
+      {hasNumber && !linked && qrQuery.data?.qrDataUrl && (
         <>
           <img
             src={qrQuery.data.qrDataUrl}
@@ -123,7 +151,7 @@ function WhatsAppLinkPanel() {
           <p>Refreshes in {secondsLeft}s</p>
         </>
       )}
-      {!linked && !qrQuery.data?.qrDataUrl && <p>Waiting for a QR code…</p>}
+      {hasNumber && !linked && !qrQuery.data?.qrDataUrl && <p>Waiting for a QR code…</p>}
       <Button
         variant="secondary"
         onClick={() => {
