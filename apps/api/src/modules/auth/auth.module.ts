@@ -22,6 +22,6 @@ import { PasswordResetService } from "./services/password-reset.service.js";
     PasswordResetRepository,
     PasswordResetMailerService,
   ],
-  exports: [AuthService, UserAuthRepository, SessionGuard, RolesGuard],
+  exports: [AuthService, UserAuthRepository, SessionGuard, RolesGuard, PasswordResetService],
 })
 export class AuthModule {}

@@ -12,9 +12,12 @@ import {
 } from "@nestjs/common";
 import type { z } from "zod";
 
+import { UserAuthRepository } from "../../auth/repositories/user-auth.repository.js";
 import { CourseRepository } from "../../catalog/repositories/course.repository.js";
+import { WhatsAppSendService } from "../../whatsapp/services/whatsapp-send.service.js";
 import { gradeAttempt, type GradableQuestion } from "../domain/grading.domain.js";
 import { EnrollmentRepository } from "../repositories/enrollment.repository.js";
+import { LessonLookupRepository } from "../repositories/lesson-lookup.repository.js";
 import { LessonProgressRepository } from "../repositories/lesson-progress.repository.js";
 import { QuizAttemptRepository } from "../repositories/quiz-attempt.repository.js";
 import { QuizRepository, type QuizWithQuestions } from "../repositories/quiz.repository.js";
@@ -45,6 +48,9 @@ export class QuizService {
     private readonly completionService: CompletionService,
     private readonly gateService: GateService,
     private readonly courseRepository: CourseRepository,
+    private readonly lessonLookupRepository: LessonLookupRepository,
+    private readonly userAuthRepository: UserAuthRepository,
+    private readonly sendService: WhatsAppSendService,
   ) {}
 
   async startAttempt(userId: string, quizId: string): Promise<StartQuizAttemptResponse> {
@@ -157,6 +163,7 @@ export class QuizService {
     if (passed) {
       await this.lessonProgressRepository.markComplete(userId, quiz.lessonId);
       await this.completionService.onLessonCompleted(userId, enrollment.id);
+      await this.notifyQuizPassed(userId, quiz.lessonId, scorePct);
     }
 
     const totalAttempts = await this.quizAttemptRepository.countByQuizAndEnrollment(
@@ -230,6 +237,27 @@ export class QuizService {
     if (evaluation && !evaluation.unlocked) {
       throw new ForbiddenException(evaluation.reasons[0]?.message ?? "This lesson is locked");
     }
+  }
+
+  private async notifyQuizPassed(
+    userId: string,
+    lessonId: string,
+    scorePct: number,
+  ): Promise<void> {
+    const [user, lessonTitle] = await Promise.all([
+      this.userAuthRepository.findById(userId),
+      this.lessonLookupRepository.findTitleById(lessonId),
+    ]);
+    if (!user?.phone || !user.whatsappOptedInAt) return;
+    await this.sendService.enqueue({
+      chatPhone: user.phone,
+      module: "notifications",
+      kind: "quiz_passed",
+      payload: {
+        type: "text",
+        text: `You passed "${lessonTitle ?? "the quiz"}" with a score of ${String(scorePct)}%!`,
+      },
+    });
   }
 
   private async resolveEnrollment(userId: string, quizId: string) {

@@ -236,6 +236,9 @@ model Partner {
   signatoryName  String?
   signatoryTitle String?
   sealUrl        String?
+  /// WhatsApp-reachable number for roster-change notifications (instructor
+  /// added/removed) — normalized E.164, same convention as User.phone.
+  contactPhone   String?
   isActive       Boolean  @default(true)
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt

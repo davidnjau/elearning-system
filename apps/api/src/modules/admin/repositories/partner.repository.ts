@@ -11,6 +11,7 @@ export interface PartnerInputData {
   signatoryName?: string | null;
   signatoryTitle?: string | null;
   sealUrl?: string | null;
+  contactPhone?: string | null;
 }
 
 @Injectable()

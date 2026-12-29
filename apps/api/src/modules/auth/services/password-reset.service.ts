@@ -24,13 +24,22 @@ export class PasswordResetService {
     const user = await this.userAuthRepository.findByEmail(email);
     if (!user?.email || !user.passwordHash) return;
 
+    const rawToken = await this.issueTokenForUser(user.id);
+    this.mailer.sendResetEmail(user.email, user.name, rawToken);
+  }
+
+  /// Mints a reset-password token without requiring an existing
+  /// passwordHash (unlike requestReset) — used by the WhatsApp
+  /// self-registration flow to send a brand-new account its first
+  /// set-password link, over WhatsApp instead of email.
+  async issueTokenForUser(userId: string): Promise<string> {
     const rawToken = generateResetToken();
     await this.resetRepository.create({
-      userId: user.id,
+      userId,
       tokenHash: hashResetToken(rawToken),
       expiresAt: new Date(Date.now() + RESET_TOKEN_TTL_MS),
     });
-    this.mailer.sendResetEmail(user.email, user.name, rawToken);
+    return rawToken;
   }
 
   async resetPassword(token: string, newPassword: string): Promise<void> {

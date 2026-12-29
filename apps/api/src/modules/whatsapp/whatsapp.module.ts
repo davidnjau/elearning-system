@@ -1,6 +1,4 @@
-import { BullModule } from "@nestjs/bullmq";
 import { Module } from "@nestjs/common";
-import { Redis as IORedis } from "ioredis";
 
 import { AuthModule } from "../auth/auth.module.js";
 import { CatalogModule } from "../catalog/catalog.module.js";
@@ -14,28 +12,16 @@ import { WhatsAppBroadcastRepository } from "./repositories/whatsapp-broadcast.r
 import { WhatsAppLinkNumberRepository } from "./repositories/whatsapp-link-number.repository.js";
 import { WhatsAppLinkTokenRepository } from "./repositories/whatsapp-link-token.repository.js";
 import { WhatsAppMessageRepository } from "./repositories/whatsapp-message.repository.js";
-import { WhatsAppSendRepository } from "./repositories/whatsapp-send.repository.js";
 import { WhatsAppSessionRepository } from "./repositories/whatsapp-session.repository.js";
 import { WhatsAppWebhookEventRepository } from "./repositories/whatsapp-webhook-event.repository.js";
 import { AccountLinkService } from "./services/account-link.service.js";
 import { BroadcastService } from "./services/broadcast.service.js";
 import { ConversationService } from "./services/conversation.service.js";
 import { WahaSessionService } from "./services/waha-session.service.js";
-import { WhatsAppSendService } from "./services/whatsapp-send.service.js";
-import { WHATSAPP_OUTBOUND_QUEUE } from "./whatsapp.constants.js";
+import { WhatsAppNotifyModule } from "./whatsapp-notify.module.js";
 
 @Module({
-  imports: [
-    AuthModule,
-    CatalogModule,
-    LearningModule,
-    BullModule.forRoot({
-      connection: new IORedis(process.env.REDIS_URL ?? "redis://localhost:6379", {
-        maxRetriesPerRequest: null,
-      }),
-    }),
-    BullModule.registerQueue({ name: WHATSAPP_OUTBOUND_QUEUE }),
-  ],
+  imports: [AuthModule, CatalogModule, LearningModule, WhatsAppNotifyModule],
   controllers: [
     WhatsAppWebhookController,
     AccountLinkController,
@@ -45,13 +31,11 @@ import { WHATSAPP_OUTBOUND_QUEUE } from "./whatsapp.constants.js";
   providers: [
     AccountLinkService,
     ConversationService,
-    WhatsAppSendService,
     BroadcastService,
     WahaSessionService,
     WhatsAppSessionRepository,
     WhatsAppLinkTokenRepository,
     WhatsAppLinkNumberRepository,
-    WhatsAppSendRepository,
     WhatsAppWebhookEventRepository,
     WhatsAppBroadcastRepository,
     WhatsAppMessageRepository,

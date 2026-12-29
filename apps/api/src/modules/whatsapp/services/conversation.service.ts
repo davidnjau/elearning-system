@@ -1,6 +1,7 @@
 import { Injectable } from "@nestjs/common";
 
 import { UserAuthRepository } from "../../auth/repositories/user-auth.repository.js";
+import { PasswordResetService } from "../../auth/services/password-reset.service.js";
 import { CatalogService } from "../../catalog/services/catalog.service.js";
 import { EnrollmentService } from "../../learning/services/enrollment.service.js";
 import { ProgressService } from "../../learning/services/progress.service.js";
@@ -12,9 +13,16 @@ import { AccountLinkService } from "./account-link.service.js";
 import { WhatsAppSendService } from "./whatsapp-send.service.js";
 
 const BROWSE_LIMIT = 8;
+const REGISTER_INTENT = /\b(register|sign\s*up|create (an )?account|new account|join centop)\b/i;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const CANCEL_RE = /^\s*cancel\s*$/i;
 
 interface BrowseContext {
   courseSlugsByNumber: Record<string, string>;
+}
+
+interface RegisterContext {
+  name?: string;
 }
 
 export interface InboundWhatsAppMessage {
@@ -35,6 +43,7 @@ export class ConversationService {
     private readonly catalogService: CatalogService,
     private readonly enrollmentService: EnrollmentService,
     private readonly progressService: ProgressService,
+    private readonly passwordResetService: PasswordResetService,
     private readonly sendService: WhatsAppSendService,
   ) {}
 
@@ -86,6 +95,13 @@ export class ConversationService {
 
   private async handleUnlinked(chatId: string, phone: string, body: string): Promise<void> {
     const trimmed = body.trim();
+
+    const session = await this.sessionRepository.findByPhone(chatId);
+    if (session?.flow === "register") {
+      await this.continueRegistration(chatId, phone, session.state, body);
+      return;
+    }
+
     // A pending link token looks like 8 hex chars — try consuming it before
     // falling back to generic "link your account" instructions.
     if (/^[a-f0-9]{8}$/i.test(trimmed)) {
@@ -103,11 +119,105 @@ export class ConversationService {
       }
     }
 
+    if (REGISTER_INTENT.test(trimmed)) {
+      await this.sessionRepository.upsert(chatId, {
+        flow: "register",
+        state: "awaiting_name",
+        context: {},
+      });
+      await this.reply(chatId, "Let's get you set up with CENTOP Academy! What's your full name?");
+      return;
+    }
+
     await this.reply(
       chatId,
       "Hi! I don't recognize this number yet. Sign in at the CENTOP Academy website, go to your " +
-        'Account page, and tap "Link WhatsApp" — it\'ll send you a short code to paste back here.',
+        'Account page, and tap "Link WhatsApp" — it\'ll send you a short code to paste back here. ' +
+        'Don\'t have an account? Reply "register" to create one right here.',
     );
+  }
+
+  private async continueRegistration(
+    chatId: string,
+    phone: string,
+    state: string | null,
+    body: string,
+  ): Promise<void> {
+    const trimmed = body.trim();
+    if (CANCEL_RE.test(trimmed)) {
+      await this.sessionRepository.clear(chatId);
+      await this.reply(chatId, 'Registration cancelled. Reply "register" any time to start over.');
+      return;
+    }
+
+    if (state === "awaiting_name") {
+      if (trimmed.length < 2) {
+        await this.reply(chatId, "That name looks too short — what's your full name?");
+        return;
+      }
+      await this.sessionRepository.upsert(chatId, {
+        flow: "register",
+        state: "awaiting_email",
+        context: { name: trimmed } satisfies RegisterContext,
+      });
+      await this.reply(
+        chatId,
+        `Thanks, ${trimmed.split(" ")[0] ?? trimmed}! What's your email address?`,
+      );
+      return;
+    }
+
+    if (state === "awaiting_email") {
+      if (!EMAIL_RE.test(trimmed)) {
+        await this.reply(
+          chatId,
+          "That doesn't look like a valid email — what's your email address?",
+        );
+        return;
+      }
+      const existing = await this.userAuthRepository.findByEmail(trimmed);
+      if (existing) {
+        await this.reply(
+          chatId,
+          "That email's already registered — sign in on the website instead, or reply with a " +
+            'different email to keep creating a new account ("cancel" to stop).',
+        );
+        return;
+      }
+
+      const session = await this.sessionRepository.findByPhone(chatId);
+      const context = session?.context as RegisterContext | undefined;
+      const name = context?.name;
+      if (!name) {
+        // Session context was lost somehow — restart cleanly rather than
+        // creating an account with no name.
+        await this.sessionRepository.clear(chatId);
+        await this.reply(chatId, 'Something went wrong — reply "register" to start over.');
+        return;
+      }
+
+      const user = await this.userAuthRepository.createWithRole(
+        name,
+        trimmed,
+        null,
+        "LEARNER",
+        phone,
+      );
+      const rawToken = await this.passwordResetService.issueTokenForUser(user.id);
+      const link = `${process.env.APP_URL ?? ""}/reset-password?token=${rawToken}`;
+      await this.sessionRepository.clear(chatId);
+      await this.reply(
+        chatId,
+        `Welcome to CENTOP Academy, ${name.split(" ")[0] ?? name}! Tap this link to set your password ` +
+          `and finish creating your account (valid for 1 hour):\n${link}\n\n` +
+          'Once that\'s done, come back here any time and reply "courses" to browse.',
+      );
+      return;
+    }
+
+    // Unknown state — shouldn't happen, but fail safe by restarting.
+    await this.sessionRepository.clear(chatId);
+    await this.reply(chatId, 'Something went wrong — reply "register" to start over.');
   }
 
   private async sendCourseList(chatId: string): Promise<void> {
@@ -166,7 +276,7 @@ export class ConversationService {
     }
 
     try {
-      const result = await this.enrollmentService.enroll(userId, slug);
+      const result = await this.enrollmentService.enroll(userId, slug, "whatsapp");
       await this.reply(
         chatId,
         result.alreadyEnrolled

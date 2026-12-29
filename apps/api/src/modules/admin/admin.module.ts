@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 
 import { AuthModule } from "../auth/auth.module.js";
+import { WhatsAppNotifyModule } from "../whatsapp/whatsapp-notify.module.js";
 
 import { AdminCoursesController } from "./controllers/admin-courses.controller.js";
 import { AdminDashboardController } from "./controllers/admin-dashboard.controller.js";
@@ -28,7 +29,7 @@ import { InstructorInviteService } from "./services/instructor-invite.service.js
 import { PartnersService } from "./services/partners.service.js";
 
 @Module({
-  imports: [AuthModule],
+  imports: [AuthModule, WhatsAppNotifyModule],
   controllers: [
     AdminInstructorsController,
     AdminPartnersController,

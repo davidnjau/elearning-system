@@ -10,6 +10,7 @@ import { BadRequestException, GoneException, Injectable, NotFoundException } fro
 import { BcryptPasswordHasher } from "../../auth/domain/password-hasher.js";
 import { UserAuthRepository } from "../../auth/repositories/user-auth.repository.js";
 import { AuthService } from "../../auth/services/auth.service.js";
+import { WhatsAppSendService } from "../../whatsapp/services/whatsapp-send.service.js";
 import { generateInviteToken, hashInviteToken, INVITE_TTL_MS } from "../domain/invite-token.js";
 import { AdminInstructorRepository } from "../repositories/admin-instructor.repository.js";
 import { InstructorAgreementRepository } from "../repositories/instructor-agreement.repository.js";
@@ -41,6 +42,7 @@ export class InstructorInviteService {
     private readonly userAuthRepository: UserAuthRepository,
     private readonly authService: AuthService,
     private readonly mailer: InstructorInviteMailerService,
+    private readonly sendService: WhatsAppSendService,
   ) {}
 
   async createInvite(invitedById: string, input: CreateInviteInput): Promise<{ id: string }> {
@@ -134,6 +136,10 @@ export class InstructorInviteService {
         createdById: invite.invitedById,
         note: "Initial agreement from accepted invite",
       });
+
+      if (invite.proposedAffiliationType === "PARTNER" && invite.proposedPartnerId) {
+        await this.notifyPartnerOfNewInstructor(invite.proposedPartnerId, invite.name);
+      }
     }
 
     await this.inviteRepository.markAccepted(invite.id);
@@ -141,6 +147,23 @@ export class InstructorInviteService {
     const sessionUser = await this.userAuthRepository.findById(userId);
     if (!sessionUser) throw new Error(`User ${userId} not found after accepting invite`);
     return this.authService.issueSession(sessionUser);
+  }
+
+  private async notifyPartnerOfNewInstructor(
+    partnerId: string,
+    instructorName: string,
+  ): Promise<void> {
+    const partner = await this.partnerRepository.findById(partnerId);
+    if (!partner?.contactPhone) return;
+    await this.sendService.enqueue({
+      chatPhone: partner.contactPhone,
+      module: "notifications",
+      kind: "partner_instructor_added",
+      payload: {
+        type: "text",
+        text: `${instructorName} has joined ${partner.name}'s instructor roster on CENTOP Academy.`,
+      },
+    });
   }
 
   private async findValidInvite(token: string) {

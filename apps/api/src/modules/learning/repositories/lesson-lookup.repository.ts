@@ -16,4 +16,12 @@ export class LessonLookupRepository {
     });
     return lesson?.module.courseVersion.courseId ?? null;
   }
+
+  async findTitleById(lessonId: string): Promise<string | null> {
+    const lesson = await this.prisma.lesson.findUnique({
+      where: { id: lessonId },
+      select: { title: true },
+    });
+    return lesson?.title ?? null;
+  }
 }

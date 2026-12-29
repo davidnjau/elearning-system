@@ -1,6 +1,8 @@
 import { Injectable } from "@nestjs/common";
 
+import { UserAuthRepository } from "../../auth/repositories/user-auth.repository.js";
 import { CourseRepository } from "../../catalog/repositories/course.repository.js";
+import { WhatsAppSendService } from "../../whatsapp/services/whatsapp-send.service.js";
 import { CertificateRequestRepository } from "../repositories/certificate-request.repository.js";
 import { EnrollmentRepository } from "../repositories/enrollment.repository.js";
 import { LessonProgressRepository } from "../repositories/lesson-progress.repository.js";
@@ -14,6 +16,8 @@ export class CompletionService {
     private readonly lessonProgressRepository: LessonProgressRepository,
     private readonly quizAttemptRepository: QuizAttemptRepository,
     private readonly certificateRequestRepository: CertificateRequestRepository,
+    private readonly userAuthRepository: UserAuthRepository,
+    private readonly sendService: WhatsAppSendService,
   ) {}
 
   /// Call after any lesson (reading/video/assignment "Complete lesson", or
@@ -42,6 +46,11 @@ export class CompletionService {
     );
     const allComplete = requiredLessons.every((lesson) => completedIds.has(lesson.id));
     if (!allComplete || !course) return;
+    // Already fully processed on a previous call (e.g. the learner retook an
+    // already-passed quiz) — nothing new happened, so don't re-notify.
+    if (enrollment.certificateIssuedAt) return;
+
+    await this.notifyMilestone(userId, "course_completed", `You've completed "${course.title}"!`);
 
     if (course.certificateMode === "NONE") return;
 
@@ -63,6 +72,11 @@ export class CompletionService {
         average(quizScores.map((score) => score.bestScorePct)) >= course.certificateMinScorePct;
       if (meetsMinScore) {
         await this.enrollmentRepository.markCertificateIssued(enrollmentId);
+        await this.notifyMilestone(
+          userId,
+          "certificate_issued",
+          `Your certificate for "${course.title}" has been issued! Check your dashboard.`,
+        );
       }
       return;
     }
@@ -72,6 +86,17 @@ export class CompletionService {
       completedAt: new Date().toISOString(),
       quizScores,
       notes: [],
+    });
+  }
+
+  private async notifyMilestone(userId: string, kind: string, text: string): Promise<void> {
+    const user = await this.userAuthRepository.findById(userId);
+    if (!user?.phone || !user.whatsappOptedInAt) return;
+    await this.sendService.enqueue({
+      chatPhone: user.phone,
+      module: "notifications",
+      kind,
+      payload: { type: "text", text },
     });
   }
 }

@@ -59,6 +59,10 @@ function AdminPartnerDetailPage() {
             <dt>Partner since</dt>
             <dd>{new Date(partner.createdAt).toLocaleDateString()}</dd>
           </div>
+          <div>
+            <dt>WhatsApp contact</dt>
+            <dd>{partner.contactPhone ?? "Not set — roster-change alerts won't be sent"}</dd>
+          </div>
         </dl>
       </div>
 

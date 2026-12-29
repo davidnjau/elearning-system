@@ -35,6 +35,9 @@ export const PartnerSchema = z.object({
   signatoryName: z.string().nullable(),
   signatoryTitle: z.string().nullable(),
   sealUrl: z.string().nullable(),
+  /// WhatsApp number notified when an instructor joins/leaves this partner's
+  /// roster — distinct from any individual instructor's own phone.
+  contactPhone: z.string().nullable(),
   isActive: z.boolean(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
@@ -54,6 +57,7 @@ export const PartnerInputSchema = z.object({
   signatoryName: z.string().nullable().optional(),
   signatoryTitle: z.string().nullable().optional(),
   sealUrl: z.url().nullable().optional(),
+  contactPhone: z.string().min(7).max(20).nullable().optional(),
 });
 export type PartnerInput = z.infer<typeof PartnerInputSchema>;
 

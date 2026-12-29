@@ -16,6 +16,7 @@ function toFormValues(partner?: Partner): PartnerInput {
     signatoryName: partner?.signatoryName ?? "",
     signatoryTitle: partner?.signatoryTitle ?? "",
     sealUrl: partner?.sealUrl ?? "",
+    contactPhone: partner?.contactPhone ?? "",
   };
 }
 
@@ -47,6 +48,7 @@ export function PartnerFormDialog({
       signatoryName: emptyToNull(form.signatoryName),
       signatoryTitle: emptyToNull(form.signatoryTitle),
       sealUrl: emptyToNull(form.sealUrl),
+      contactPhone: emptyToNull(form.contactPhone),
     };
     const onSuccess = () => {
       onOpenChange(false);
@@ -120,16 +122,28 @@ export function PartnerFormDialog({
           </label>
         </div>
 
-        <label className="builder-field">
-          Seal URL <span className="builder-optional">Optional</span>
-          <input
-            value={form.sealUrl ?? ""}
-            onChange={(event) => {
-              setForm((prev) => ({ ...prev, sealUrl: event.target.value }));
-            }}
-            placeholder="https://…"
-          />
-        </label>
+        <div className="admin-field-row">
+          <label className="builder-field">
+            Seal URL <span className="builder-optional">Optional</span>
+            <input
+              value={form.sealUrl ?? ""}
+              onChange={(event) => {
+                setForm((prev) => ({ ...prev, sealUrl: event.target.value }));
+              }}
+              placeholder="https://…"
+            />
+          </label>
+          <label className="builder-field">
+            Contact phone (WhatsApp) <span className="builder-optional">Optional</span>
+            <input
+              value={form.contactPhone ?? ""}
+              onChange={(event) => {
+                setForm((prev) => ({ ...prev, contactPhone: event.target.value }));
+              }}
+              placeholder="+2547…"
+            />
+          </label>
+        </div>
 
         {mutation.isError && (
           <div className="auth-card-error" role="alert">

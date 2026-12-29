@@ -10,6 +10,7 @@ import { BadRequestException, Injectable, NotFoundException } from "@nestjs/comm
 
 import { UserAuthRepository } from "../../auth/repositories/user-auth.repository.js";
 import { normalizePhone } from "../../whatsapp/domain/phone.js";
+import { WhatsAppSendService } from "../../whatsapp/services/whatsapp-send.service.js";
 import { validateNewAgreement } from "../domain/agreement-validation.domain.js";
 import { resolveCertificateTemplate } from "../domain/certificate-template.domain.js";
 import type {
@@ -43,6 +44,7 @@ export class AdminInstructorsService {
     private readonly agreementRepository: InstructorAgreementRepository,
     private readonly partnerRepository: PartnerRepository,
     private readonly userAuthRepository: UserAuthRepository,
+    private readonly sendService: WhatsAppSendService,
   ) {}
 
   async list(filter: AdminInstructorListFilter): Promise<AdminInstructorSummary[]> {
@@ -122,6 +124,10 @@ export class AdminInstructorsService {
       note: input.note,
     });
 
+    if (input.affiliationType === "PARTNER" && input.partnerId) {
+      await this.notifyPartnerRosterChange(input.partnerId, user.name, "added");
+    }
+
     const created = await this.adminInstructorRepository.findByUserId(input.userId);
     if (!created) throw new Error(`InstructorProfile ${input.userId} not found after promotion`);
     return toSummary(created);
@@ -179,14 +185,44 @@ export class AdminInstructorsService {
     affiliationType: InstructorAffiliationType,
     partnerId: string | undefined,
   ): Promise<AdminInstructorSummary> {
-    await this.requireProfile(userId);
+    const before = await this.requireProfile(userId);
     await this.assertAffiliationValid(affiliationType, partnerId);
     const updated = await this.adminInstructorRepository.updateAffiliation(
       userId,
       affiliationType,
       partnerId ?? null,
     );
+
+    const nextPartnerId = partnerId ?? null;
+    if (before.partnerId !== nextPartnerId) {
+      if (before.partnerId) {
+        await this.notifyPartnerRosterChange(before.partnerId, before.user.name, "removed");
+      }
+      if (nextPartnerId) {
+        await this.notifyPartnerRosterChange(nextPartnerId, before.user.name, "added");
+      }
+    }
+
     return toSummary(updated);
+  }
+
+  private async notifyPartnerRosterChange(
+    partnerId: string,
+    instructorName: string,
+    change: "added" | "removed",
+  ): Promise<void> {
+    const partner = await this.partnerRepository.findById(partnerId);
+    if (!partner?.contactPhone) return;
+    const text =
+      change === "added"
+        ? `${instructorName} has joined ${partner.name}'s instructor roster on CENTOP Academy.`
+        : `${instructorName} is no longer listed under ${partner.name}'s instructor roster on CENTOP Academy.`;
+    await this.sendService.enqueue({
+      chatPhone: partner.contactPhone,
+      module: "notifications",
+      kind: change === "added" ? "partner_instructor_added" : "partner_instructor_removed",
+      payload: { type: "text", text },
+    });
   }
 
   async createAgreement(
