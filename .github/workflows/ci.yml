@@ -163,6 +163,7 @@ jobs:
             git pull origin main
             docker compose -f docker-compose.yml -f docker-compose.prod.yml pull
             docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+            ./deploy/ensure-storage-buckets.sh --prod
             docker compose -f docker-compose.yml -f docker-compose.prod.yml \
               exec -T -w /repo/packages/db api npx prisma migrate deploy
           '

@@ -54,23 +54,31 @@ function AdminSettingsContent() {
             />
           </label>
 
-          <ImageUploadField label="Logo" value={logoUrl} onChange={setLogoUrl} />
+          <div style={{ marginTop: 14 }}>
+            <ImageUploadField label="Logo" value={logoUrl} onChange={setLogoUrl} />
+          </div>
 
           {updateSettings.isError && (
-            <div className="auth-card-error" role="alert">
+            <div className="auth-card-error" role="alert" style={{ marginTop: 14 }}>
               {updateSettings.error.message}
             </div>
           )}
-          {updateSettings.isSuccess && <p className="feature-note">Saved.</p>}
+          {updateSettings.isSuccess && (
+            <p className="feature-note" style={{ marginTop: 14 }}>
+              Saved.
+            </p>
+          )}
 
-          <Button
-            disabled={updateSettings.isPending || !name.trim()}
-            onClick={() => {
-              updateSettings.mutate({ name: name.trim(), logoUrl });
-            }}
-          >
-            {updateSettings.isPending ? "Saving…" : "Save settings"}
-          </Button>
+          <div style={{ marginTop: 14 }}>
+            <Button
+              disabled={updateSettings.isPending || !name.trim()}
+              onClick={() => {
+                updateSettings.mutate({ name: name.trim(), logoUrl });
+              }}
+            >
+              {updateSettings.isPending ? "Saving…" : "Save settings"}
+            </Button>
+          </div>
         </div>
       </section>
     </AppPageFrame>
