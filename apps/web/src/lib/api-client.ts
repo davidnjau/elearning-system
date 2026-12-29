@@ -36,6 +36,7 @@ import type {
   Partner,
   PartnerInput,
   PartnerListQuery,
+  PlatformSettingsValue,
   PromoteInstructorRequest,
   RegisterRequest,
   StartQuizAttemptResponse,
@@ -48,6 +49,7 @@ import type {
   StudioValidationIssue,
   SetWhatsAppLinkNumberRequest,
   SubmitQuizAttemptResponse,
+  UpdatePlatformSettingsRequest,
   UpdateUserDetailsRequest,
   WhatsAppBroadcast,
   WhatsAppLinkNumberValue,
@@ -72,6 +74,30 @@ function apiUrl(path: string): string {
   const base = process.env.API_URL ?? "http://localhost:3001";
   return `${base}/api/v1${path}`;
 }
+
+export const fetchPlatformSettings = createServerFn({ method: "GET" }).handler(
+  async (): Promise<PlatformSettingsValue> => {
+    const response = await fetch(apiUrl("/platform-settings"));
+    if (!response.ok) {
+      throw new Error(`Fetching platform settings failed with status ${String(response.status)}`);
+    }
+    return (await response.json()) as PlatformSettingsValue;
+  },
+);
+
+export const updatePlatformSettings = createServerFn({ method: "POST" })
+  .validator((input: UpdatePlatformSettingsRequest) => input)
+  .handler(async ({ data }): Promise<PlatformSettingsValue> => {
+    const response = await fetch(apiUrl("/admin/platform-settings"), {
+      method: "PUT",
+      headers: { "content-type": "application/json", ...authHeader() },
+      body: JSON.stringify(data),
+    });
+    if (!response.ok) {
+      throw new Error((await parseErrorDetail(response)) ?? "Could not save platform settings");
+    }
+    return (await response.json()) as PlatformSettingsValue;
+  });
 
 export const fetchHealth = createServerFn({ method: "GET" }).handler(
   async (): Promise<HealthResponse> => {

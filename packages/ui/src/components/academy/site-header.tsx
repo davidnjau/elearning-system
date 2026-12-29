@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, BookOpen, GraduationCap, LogOut, ShieldCheck, Sprout } from "lucide-react";
+import { ArrowRight, BookOpen, GraduationCap, LogOut, ShieldCheck } from "lucide-react";
 
 import { Button } from "../ui/button.js";
 import {
@@ -10,6 +10,7 @@ import {
   DropdownMenuTrigger,
 } from "../ui/dropdown-menu.js";
 
+import { BrandMark } from "./brand-mark.js";
 import { InitialsAvatar } from "./initials-avatar.js";
 import { MobileNavSheet, type MobileNavLink } from "./mobile-nav-sheet.js";
 
@@ -28,20 +29,19 @@ const NAV_LINKS: MobileNavLink[] = [
 export function SiteHeader({
   user,
   onSignOut,
+  platformName,
+  platformLogoUrl,
 }: {
   user?: HeaderUser | null;
   onSignOut?: () => void;
+  platformName?: string;
+  platformLogoUrl?: string | null;
 }) {
   return (
     <header className="site-header">
       <div className="site-header-inner">
-        <Link to="/" className="brand-mark" aria-label="CENTOP ACADEMY home">
-          <span className="brand-icon">
-            <Sprout size={21} strokeWidth={2.1} />
-          </span>
-          <span className="brand-name">
-            CENTOP<span>ACADEMY</span>
-          </span>
+        <Link to="/" className="brand-mark" aria-label={`${platformName ?? "CENTOP ACADEMY"} home`}>
+          <BrandMark name={platformName} logoUrl={platformLogoUrl} />
         </Link>
         <nav className="desktop-nav" aria-label="Main navigation">
           {NAV_LINKS.map((link) =>

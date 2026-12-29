@@ -5,6 +5,7 @@ import {
   GraduationCap,
   MessageCircle,
   QrCode,
+  Settings,
   Users,
   Wallet,
 } from "lucide-react";
@@ -54,6 +55,12 @@ const SECTIONS = [
     icon: Wallet,
     title: "Finances",
     copy: "Estimated income, disbursements, top course and top learner.",
+  },
+  {
+    to: "/admin/settings" as const,
+    icon: Settings,
+    title: "Platform settings",
+    copy: "The platform's name and logo, shown in the header and footer.",
   },
 ];
 

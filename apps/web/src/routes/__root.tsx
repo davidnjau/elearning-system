@@ -6,6 +6,7 @@ import { ArrowLeft } from "lucide-react";
 
 import { AppPageFrame } from "../components/app-page-frame.js";
 import { meQueryOptions } from "../features/auth/hooks/use-me.js";
+import { platformSettingsQueryOptions } from "../features/platform/hooks/use-platform-settings.js";
 import appCss from "../styles/app.css?url";
 
 export interface RouterContext {
@@ -22,9 +23,13 @@ export const Route = createRootRouteWithContext<RouterContext>()({
     ],
     links: [{ rel: "stylesheet", href: appCss }],
   }),
-  beforeLoad: async ({ context }) => ({
-    user: await context.queryClient.query(meQueryOptions),
-  }),
+  beforeLoad: async ({ context }) => {
+    const [user] = await Promise.all([
+      context.queryClient.query(meQueryOptions),
+      context.queryClient.query(platformSettingsQueryOptions),
+    ]);
+    return { user };
+  },
   notFoundComponent: RootNotFound,
   errorComponent: RootError,
   shellComponent: RootDocument,

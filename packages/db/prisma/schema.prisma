@@ -742,3 +742,14 @@ model WhatsAppLinkNumber {
   number    String
   updatedAt DateTime @updatedAt
 }
+
+/// Singleton row (always id "singleton") — the platform's display name and
+/// logo, admin-editable so rebranding doesn't need a redeploy. Only the
+/// header/footer brand mark and the shared page-title helper read this;
+/// the ~20 routes that hardcode their own "<title> · CENTOP ACADEMY"
+/// string inline are a separate, larger cleanup not done here.
+model PlatformSettings {
+  id      String  @id @default("singleton")
+  name    String  @default("CENTOP ACADEMY")
+  logoUrl String?
+}

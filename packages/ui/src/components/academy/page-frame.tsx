@@ -8,6 +8,8 @@ export function PageFrame({
   onNewsletterSubmit,
   user,
   onSignOut,
+  platformName,
+  platformLogoUrl,
 }: {
   children: ReactNode;
   user?: HeaderUser | null;
@@ -15,9 +17,18 @@ export function PageFrame({
 } & SiteFooterProps) {
   return (
     <>
-      <SiteHeader user={user} onSignOut={onSignOut} />
+      <SiteHeader
+        user={user}
+        onSignOut={onSignOut}
+        platformName={platformName}
+        platformLogoUrl={platformLogoUrl}
+      />
       <main>{children}</main>
-      <SiteFooter onNewsletterSubmit={onNewsletterSubmit} />
+      <SiteFooter
+        onNewsletterSubmit={onNewsletterSubmit}
+        platformName={platformName}
+        platformLogoUrl={platformLogoUrl}
+      />
     </>
   );
 }

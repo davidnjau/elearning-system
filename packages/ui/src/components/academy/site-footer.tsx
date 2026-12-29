@@ -1,16 +1,20 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, Sprout } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { useId, useState, type SubmitEvent } from "react";
 
 import { Button } from "../ui/button.js";
 import { Input } from "../ui/input.js";
 
+import { BrandMark } from "./brand-mark.js";
+
 export interface SiteFooterProps {
   /** Must resolve (not throw) — the caller is responsible for its own error toast. */
   onNewsletterSubmit: (email: string) => Promise<void>;
+  platformName?: string;
+  platformLogoUrl?: string | null;
 }
 
-export function SiteFooter({ onNewsletterSubmit }: SiteFooterProps) {
+export function SiteFooter({ onNewsletterSubmit, platformName, platformLogoUrl }: SiteFooterProps) {
   const emailInputId = useId();
   const [pending, setPending] = useState(false);
 
@@ -32,12 +36,7 @@ export function SiteFooter({ onNewsletterSubmit }: SiteFooterProps) {
       <div className="footer-top wrap">
         <div className="footer-brand-block">
           <Link to="/" className="brand-mark">
-            <span className="brand-icon">
-              <Sprout size={21} />
-            </span>
-            <span className="brand-name">
-              CENTOP<span>ACADEMY</span>
-            </span>
+            <BrandMark name={platformName} logoUrl={platformLogoUrl} />
           </Link>
           <p>Practical learning for people moving their communities forward.</p>
         </div>
@@ -79,7 +78,7 @@ export function SiteFooter({ onNewsletterSubmit }: SiteFooterProps) {
         </div>
       </div>
       <div className="footer-bottom wrap">
-        <span>© 2026 CENTOP ACADEMY</span>
+        <span>© 2026 {platformName ?? "CENTOP ACADEMY"}</span>
         <span>
           Made for curious minds across Africa <span aria-hidden="true">✳</span>
         </span>
