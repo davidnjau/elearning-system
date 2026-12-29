@@ -8,7 +8,7 @@ import { useUpdateWhatsAppNotifications } from "../hooks/use-whatsapp-notificati
 /// "link WhatsApp" flow for learners/instructors to go through — this just
 /// lets them mute/unmute the proactive sends (reminders/offers) that go to
 /// the number already on file. Admins manage the dedicated sending number
-/// itself at /link-whatsapp, a separate, unrelated page.
+/// itself at /admin/link-whatsapp, a separate, unrelated page.
 export function NotificationPreferencesCard() {
   const { data: user } = useMe();
   const updateNotifications = useUpdateWhatsAppNotifications();

@@ -2,8 +2,6 @@ import { Button, Input, Label } from "@centop/ui";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useId, useState } from "react";
 
-import { AppPageFrame } from "../components/app-page-frame.js";
-import { AdminOnlyFallback, requireSignedIn } from "../features/admin/admin-gate.js";
 import {
   LINKED_STATUS,
   useRestartWhatsAppSession,
@@ -11,7 +9,7 @@ import {
   useWhatsAppLinkNumber,
   useWhatsAppQr,
   useWhatsAppSessionStatus,
-} from "../features/whatsapp/hooks/use-whatsapp-session.js";
+} from "../../features/whatsapp/hooks/use-whatsapp-session.js";
 
 // WAHA doesn't report an exact QR expiry — this is a UX estimate (WAHA
 // typically rotates the QR around this often) matched to the QR query's own
@@ -19,31 +17,27 @@ import {
 // image is due.
 const QR_VALIDITY_SECONDS = 15;
 
-export const Route = createFileRoute("/link-whatsapp")({
-  beforeLoad: ({ context, location }) => {
-    requireSignedIn(context, location);
-  },
+export const Route = createFileRoute("/admin/link-whatsapp")({
   head: () => ({ meta: [{ title: "Link WhatsApp · Admin · CENTOP ACADEMY" }] }),
   component: LinkWhatsAppPage,
 });
 
 function LinkWhatsAppPage() {
-  const { user } = Route.useRouteContext();
-  if (!user?.roles.includes("ADMIN")) return <AdminOnlyFallback />;
-
   return (
-    <AppPageFrame>
-      <section className="academy-feature wrap">
-        <span className="eyebrow">Admin</span>
-        <h1>Link WhatsApp.</h1>
-        <div className="admin-panel">
-          <LinkNumberForm />
+    <>
+      <div className="dashboard-title-row">
+        <div>
+          <span className="eyebrow">Admin</span>
+          <h1>Link WhatsApp.</h1>
         </div>
-        <div className="admin-panel">
-          <WhatsAppLinkPanel />
-        </div>
-      </section>
-    </AppPageFrame>
+      </div>
+      <div className="admin-panel">
+        <LinkNumberForm />
+      </div>
+      <div className="admin-panel">
+        <WhatsAppLinkPanel />
+      </div>
+    </>
   );
 }
 

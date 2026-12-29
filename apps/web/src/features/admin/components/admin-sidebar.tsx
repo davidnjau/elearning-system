@@ -18,7 +18,7 @@ const LINKS = [
   { to: "/admin/courses" as const, icon: BookOpen, label: "Courses" },
   { to: "/admin/partners" as const, icon: Building2, label: "Partners" },
   { to: "/admin/whatsapp" as const, icon: MessageCircle, label: "WhatsApp broadcasts" },
-  { to: "/link-whatsapp" as const, icon: QrCode, label: "Link WhatsApp" },
+  { to: "/admin/link-whatsapp" as const, icon: QrCode, label: "Link WhatsApp" },
   { to: "/admin/finances" as const, icon: Wallet, label: "Finances" },
   { to: "/admin/settings" as const, icon: Settings, label: "Platform settings" },
 ];
