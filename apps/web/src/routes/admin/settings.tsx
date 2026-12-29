@@ -1,7 +1,9 @@
+import type { HomeContent } from "@centop/contracts";
 import { Button } from "@centop/ui";
 import { createFileRoute } from "@tanstack/react-router";
 import { useId, useState } from "react";
 
+import { HomeContentForm } from "../../features/platform/components/home-content-form.js";
 import {
   usePlatformSettings,
   useUpdatePlatformSettings,
@@ -18,6 +20,7 @@ function AdminSettingsPage() {
   const updateSettings = useUpdatePlatformSettings();
   const [name, setName] = useState(platformSettings.name);
   const [logoUrl, setLogoUrl] = useState(platformSettings.logoUrl);
+  const [content, setContent] = useState<HomeContent>(platformSettings.homeContent);
   const nameId = useId();
 
   return (
@@ -26,11 +29,15 @@ function AdminSettingsPage() {
         <div>
           <span className="eyebrow">Admin</span>
           <h1>Platform settings.</h1>
-          <p>What learners, instructors and partners see as the name and logo of this site.</p>
+          <p>
+            The platform's name and logo, plus every piece of wording on the home page — headline,
+            scrolling topics, section headings and the three "how it works" steps.
+          </p>
         </div>
       </div>
 
       <div className="admin-panel">
+        <h3>Brand.</h3>
         <label className="builder-field" htmlFor={nameId}>
           Platform name
           <input
@@ -45,28 +52,26 @@ function AdminSettingsPage() {
         <div style={{ marginTop: 14 }}>
           <ImageUploadField label="Logo" value={logoUrl} onChange={setLogoUrl} shape="logo" />
         </div>
+      </div>
 
+      <HomeContentForm content={content} onChange={setContent} />
+
+      <div className="admin-panel">
         {updateSettings.isError && (
-          <div className="auth-card-error" role="alert" style={{ marginTop: 14 }}>
+          <div className="auth-card-error" role="alert">
             {updateSettings.error.message}
           </div>
         )}
-        {updateSettings.isSuccess && (
-          <p className="feature-note" style={{ marginTop: 14 }}>
-            Saved.
-          </p>
-        )}
+        {updateSettings.isSuccess && <p className="feature-note">Saved.</p>}
 
-        <div style={{ marginTop: 14 }}>
-          <Button
-            disabled={updateSettings.isPending || !name.trim()}
-            onClick={() => {
-              updateSettings.mutate({ name: name.trim(), logoUrl });
-            }}
-          >
-            {updateSettings.isPending ? "Saving…" : "Save settings"}
-          </Button>
-        </div>
+        <Button
+          disabled={updateSettings.isPending || !name.trim()}
+          onClick={() => {
+            updateSettings.mutate({ name: name.trim(), logoUrl, homeContent: content });
+          }}
+        >
+          {updateSettings.isPending ? "Saving…" : "Save settings"}
+        </Button>
       </div>
     </>
   );

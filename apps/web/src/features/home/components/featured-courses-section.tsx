@@ -4,7 +4,15 @@ import { useMemo, useState } from "react";
 
 import { CourseTile } from "./course-tile.js";
 
-export function FeaturedCoursesSection({ courses }: { courses: CourseSummary[] }) {
+export function FeaturedCoursesSection({
+  courses,
+  eyebrow,
+  title,
+}: {
+  courses: CourseSummary[];
+  eyebrow: string;
+  title: string;
+}) {
   const categories = useMemo(() => {
     const seen = new Map<string, string>();
     for (const course of courses) seen.set(course.category.slug, course.category.name);
@@ -16,12 +24,7 @@ export function FeaturedCoursesSection({ courses }: { courses: CourseSummary[] }
 
   return (
     <section className="section-pad wrap lp-courses-section" id="courses">
-      <SectionHeading
-        eyebrow="Explore courses"
-        title="Start with what you need right now."
-        href="/courses"
-        linkText="All courses"
-      />
+      <SectionHeading eyebrow={eyebrow} title={title} href="/courses" linkText="All courses" />
       <div className="lp-filter-pills" role="group" aria-label="Filter courses by category">
         <button
           type="button"

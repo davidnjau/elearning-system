@@ -1,9 +1,10 @@
-import type { ArticleSummary, CourseSummary } from "@centop/contracts";
+import type { ArticleSummary, CourseSummary, HomeContent } from "@centop/contracts";
 import { Button } from "@centop/ui";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, Award, BookOpen, Sparkles, Sprout, UsersRound } from "lucide-react";
 
 import { formatDuration } from "../../../lib/format-duration.js";
+import { highlightText } from "../lib/highlight-text.js";
 
 function formatPrice(course: CourseSummary): string {
   if (course.isFree) return "Free course";
@@ -19,9 +20,11 @@ const CHIP_TONE: Record<string, string> = {
 /// Each of the 3 floating cards flips between two faces, all grounded in
 /// real data — see the home-page rebuild plan's card-mapping decision.
 export function HeroSection({
+  content,
   featuredCourses,
   latestArticles,
 }: {
+  content: HomeContent;
   featuredCourses: CourseSummary[];
   latestArticles: ArticleSummary[];
 }) {
@@ -35,23 +38,18 @@ export function HeroSection({
       <div className="lp-hero-copy">
         <div className="lp-hero-eyebrow">
           <span className="lp-hero-dot" aria-hidden="true" />
-          Online courses for changemakers across Africa
+          {content.heroEyebrow}
         </div>
-        <h1>
-          Learn practical skills that <em>grow</em> farms, businesses and communities.
-        </h1>
-        <p className="lp-hero-description">
-          Centop Academy offers short, hands-on courses taught by people who do the work — learn at
-          your own pace and earn a certificate.
-        </p>
+        <h1>{highlightText(content.heroHeadline, content.heroHeadlineHighlight)}</h1>
+        <p className="lp-hero-description">{content.heroDescription}</p>
         <div className="lp-hero-actions">
           <Button size="lg" className="lp-btn-primary" asChild>
             <Link to="/courses">
-              Browse courses <ArrowRight size={17} />
+              {content.heroPrimaryCtaLabel} <ArrowRight size={17} />
             </Link>
           </Button>
           <a className="lp-btn-outline" href="#how">
-            How it works
+            {content.heroSecondaryCtaLabel}
           </a>
         </div>
       </div>

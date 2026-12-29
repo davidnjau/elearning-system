@@ -1,14 +1,20 @@
 import type { InstructorSummary } from "@centop/contracts";
 import { InitialsAvatar, SectionHeading } from "@centop/ui";
 
-export function ExpertsSection({ instructors }: { instructors: InstructorSummary[] }) {
+export function ExpertsSection({
+  instructors,
+  eyebrow,
+  title,
+  copy,
+}: {
+  instructors: InstructorSummary[];
+  eyebrow: string;
+  title: string;
+  copy: string;
+}) {
   return (
     <section className="section-pad wrap lp-instructors-section" id="instructors">
-      <SectionHeading
-        eyebrow="Instructors"
-        title="Learn with people who get it."
-        copy="People who turn on-the-ground experience into thoughtful learning."
-      />
+      <SectionHeading eyebrow={eyebrow} title={title} copy={copy} />
       <div className="lp-instructor-grid">
         {instructors.slice(0, 3).map((instructor) => (
           <article className="lp-instructor-card" key={instructor.slug}>

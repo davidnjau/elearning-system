@@ -770,4 +770,11 @@ model PlatformSettings {
   id      String  @id @default("singleton")
   name    String  @default("CENTOP ACADEMY")
   logoUrl String?
+  /// Home-page marketing copy (hero/ticker/how-it-works/experts/closing
+  /// section text) — null fields fall back to hardcoded defaults, so the
+  /// page looks identical until an admin actually edits something. See
+  /// HomeContentSchema in @centop/contracts for the shape; the API always
+  /// returns a fully-resolved object (stored overrides merged onto
+  /// defaults), never a partial one.
+  homeContent Json?
 }

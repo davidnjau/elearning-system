@@ -1,39 +1,35 @@
+import type { HowItWorksStep } from "@centop/contracts";
 import { Award, BookOpen, PlayCircle } from "lucide-react";
 
-const STEPS = [
-  {
-    icon: BookOpen,
-    title: "Pick a course",
-    copy: "Short, practical lessons you can finish around your own schedule.",
-  },
-  {
-    icon: PlayCircle,
-    title: "Learn by doing",
-    copy: "Videos, readings, quizzes and practical tasks — not just slides.",
-  },
-  {
-    icon: Award,
-    title: "Earn a certificate",
-    copy: "Finish the lessons, pass the quizzes, and get something to show for it.",
-  },
-];
+const STEP_ICONS = [BookOpen, PlayCircle, Award];
 
-export function HowItWorksSection() {
+export function HowItWorksSection({
+  eyebrow,
+  title,
+  steps,
+}: {
+  eyebrow: string;
+  title: string;
+  steps: readonly [HowItWorksStep, HowItWorksStep, HowItWorksStep];
+}) {
   return (
     <section className="section-pad wrap lp-how-section" id="how">
-      <span className="eyebrow">How it works</span>
-      <h2>From curious to certified in three steps.</h2>
+      <span className="eyebrow">{eyebrow}</span>
+      <h2>{title}</h2>
       <div className="lp-how-grid">
-        {STEPS.map((step, index) => (
-          <article className="lp-how-card" key={step.title}>
-            <span className="lp-how-card-icon">
-              <step.icon size={20} />
-            </span>
-            <span className="lp-how-card-number">{`0${String(index + 1)}`}</span>
-            <h3>{step.title}</h3>
-            <p>{step.copy}</p>
-          </article>
-        ))}
+        {steps.map((step, index) => {
+          const Icon = STEP_ICONS[index] ?? BookOpen;
+          return (
+            <article className="lp-how-card" key={step.title}>
+              <span className="lp-how-card-icon">
+                <Icon size={20} />
+              </span>
+              <span className="lp-how-card-number">{`0${String(index + 1)}`}</span>
+              <h3>{step.title}</h3>
+              <p>{step.copy}</p>
+            </article>
+          );
+        })}
       </div>
     </section>
   );

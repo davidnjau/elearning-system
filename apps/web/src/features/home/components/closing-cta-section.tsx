@@ -2,17 +2,27 @@ import { Button } from "@centop/ui";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
 
-export function ClosingCtaSection() {
+import { highlightText } from "../lib/highlight-text.js";
+
+export function ClosingCtaSection({
+  headline,
+  headlineHighlight,
+  copy,
+  ctaLabel,
+}: {
+  headline: string;
+  headlineHighlight: string;
+  copy: string;
+  ctaLabel: string;
+}) {
   return (
     <section className="lp-closing-cta">
       <div className="wrap lp-closing-inner">
-        <h2>
-          There's room to <em>grow.</em>
-        </h2>
-        <p>Come curious. Leave with something worth sharing.</p>
+        <h2>{highlightText(headline, headlineHighlight)}</h2>
+        <p>{copy}</p>
         <Button size="lg" className="lp-closing-button" asChild>
           <Link to="/courses">
-            Find your course <ArrowRight size={17} />
+            {ctaLabel} <ArrowRight size={17} />
           </Link>
         </Button>
       </div>

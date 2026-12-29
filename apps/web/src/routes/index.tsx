@@ -9,6 +9,7 @@ import { HeroSection } from "../features/home/components/hero-section.js";
 import { HowItWorksSection } from "../features/home/components/how-it-works-section.js";
 import { ProofBandSection } from "../features/home/components/proof-band-section.js";
 import { homeQueryOptions, useHome } from "../features/home/hooks/use-home.js";
+import { usePlatformSettings } from "../features/platform/hooks/use-platform-settings.js";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -34,16 +35,40 @@ export const Route = createFileRoute("/")({
 
 function HomePage() {
   const { data: home } = useHome();
+  const { data: platformSettings } = usePlatformSettings();
+  const content = platformSettings.homeContent;
 
   return (
     <AppPageFrame>
-      <HeroSection featuredCourses={home.featuredCourses} latestArticles={home.latestArticles} />
-      <CourseTickerSection />
-      <FeaturedCoursesSection courses={home.featuredCourses} />
-      <HowItWorksSection />
+      <HeroSection
+        content={content}
+        featuredCourses={home.featuredCourses}
+        latestArticles={home.latestArticles}
+      />
+      <CourseTickerSection topics={content.tickerTopics} />
+      <FeaturedCoursesSection
+        courses={home.featuredCourses}
+        eyebrow={content.coursesSectionEyebrow}
+        title={content.coursesSectionTitle}
+      />
+      <HowItWorksSection
+        eyebrow={content.howItWorksEyebrow}
+        title={content.howItWorksTitle}
+        steps={content.howItWorksSteps}
+      />
       <ProofBandSection stats={home.stats} />
-      <ExpertsSection instructors={home.featuredInstructors} />
-      <ClosingCtaSection />
+      <ExpertsSection
+        instructors={home.featuredInstructors}
+        eyebrow={content.expertsEyebrow}
+        title={content.expertsTitle}
+        copy={content.expertsCopy}
+      />
+      <ClosingCtaSection
+        headline={content.closingHeadline}
+        headlineHighlight={content.closingHeadlineHighlight}
+        copy={content.closingCopy}
+        ctaLabel={content.closingCtaLabel}
+      />
     </AppPageFrame>
   );
 }
