@@ -1435,6 +1435,15 @@
 .admin-instructor-row {
   gap: 14px;
 }
+.admin-hub-row {
+  gap: 14px;
+  text-decoration: none;
+  color: inherit;
+  transition: border-color 0.15s ease;
+}
+.admin-hub-row:hover {
+  border-color: var(--primary);
+}
 .admin-row-menu-trigger {
   flex-shrink: 0;
   width: 30px;
@@ -1461,6 +1470,27 @@
 }
 .admin-status-offboarded {
   color: var(--muted-foreground);
+}
+.admin-status-published {
+  background: var(--sage);
+  color: var(--primary);
+}
+.admin-status-draft,
+.admin-status-in_review,
+.admin-status-changes_requested {
+  background: var(--accent);
+  color: var(--foreground);
+}
+.admin-status-archived,
+.admin-status-deactivated {
+  color: var(--muted-foreground);
+}
+.admin-course-featured-star {
+  display: inline-block;
+  margin-left: 6px;
+  color: var(--terracotta);
+  fill: var(--terracotta);
+  vertical-align: middle;
 }
 
 .admin-sheet-content {

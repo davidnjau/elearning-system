@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { CourseStatusSchema } from "./course.schema.js";
+
 export const InstructorAffiliationTypeSchema = z.enum(["INDIVIDUAL", "PARTNER", "CENTAFRIQUE"]);
 export type InstructorAffiliationType = z.infer<typeof InstructorAffiliationTypeSchema>;
 
@@ -203,3 +205,73 @@ export const MyInstructorAgreementResponseSchema = z.object({
   upcoming: InstructorAgreementSchema.nullable(),
 });
 export type MyInstructorAgreementResponse = z.infer<typeof MyInstructorAgreementResponseSchema>;
+
+// ---------------------------------------------------------------------------
+// Admin oversight — learners and courses (view + suspend/reactivate,
+// publish/unpublish). Not a content editor — course content stays owned by
+// the instructor studio; this is moderation, not authoring.
+// ---------------------------------------------------------------------------
+
+export const AdminLearnerListQuerySchema = z.object({
+  search: z.string().optional(),
+});
+export type AdminLearnerListQuery = z.infer<typeof AdminLearnerListQuerySchema>;
+
+export const AdminLearnerSummarySchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  email: z.string().nullable(),
+  phone: z.string().nullable(),
+  country: z.string().nullable(),
+  enrollmentCount: z.number().int(),
+  suspended: z.boolean(),
+  createdAt: z.iso.datetime(),
+});
+export type AdminLearnerSummary = z.infer<typeof AdminLearnerSummarySchema>;
+
+export const AdminLearnerEnrollmentSchema = z.object({
+  courseId: z.string(),
+  courseSlug: z.string(),
+  courseTitle: z.string(),
+  enrolledAt: z.iso.datetime(),
+});
+export type AdminLearnerEnrollment = z.infer<typeof AdminLearnerEnrollmentSchema>;
+
+export const AdminLearnerDetailSchema = AdminLearnerSummarySchema.extend({
+  enrollments: z.array(AdminLearnerEnrollmentSchema),
+});
+export type AdminLearnerDetail = z.infer<typeof AdminLearnerDetailSchema>;
+
+export const UpdateLearnerStatusRequestSchema = z.object({
+  action: z.enum(["suspend", "reactivate"]),
+});
+export type UpdateLearnerStatusRequest = z.infer<typeof UpdateLearnerStatusRequestSchema>;
+
+export const AdminCourseListQuerySchema = z.object({
+  search: z.string().optional(),
+  status: CourseStatusSchema.optional(),
+});
+export type AdminCourseListQuery = z.infer<typeof AdminCourseListQuerySchema>;
+
+export const AdminCourseSummarySchema = z.object({
+  id: z.string(),
+  slug: z.string(),
+  title: z.string(),
+  status: CourseStatusSchema,
+  isFeatured: z.boolean(),
+  instructorName: z.string(),
+  instructorUserId: z.string(),
+  enrollmentCount: z.number().int(),
+  createdAt: z.iso.datetime(),
+});
+export type AdminCourseSummary = z.infer<typeof AdminCourseSummarySchema>;
+
+export const UpdateCourseStatusRequestSchema = z.object({
+  status: CourseStatusSchema,
+});
+export type UpdateCourseStatusRequest = z.infer<typeof UpdateCourseStatusRequestSchema>;
+
+export const UpdateCourseFeaturedRequestSchema = z.object({
+  isFeatured: z.boolean(),
+});
+export type UpdateCourseFeaturedRequest = z.infer<typeof UpdateCourseFeaturedRequestSchema>;

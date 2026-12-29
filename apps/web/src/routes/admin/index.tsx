@@ -1,9 +1,85 @@
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { BookOpen, Building2, GraduationCap, MessageCircle, QrCode, Users } from "lucide-react";
+
+import { AppPageFrame } from "../../components/app-page-frame.js";
+import { AdminOnlyFallback, requireSignedIn } from "../../features/admin/admin-gate.js";
+
+const SECTIONS = [
+  {
+    to: "/admin/instructors" as const,
+    icon: GraduationCap,
+    title: "Instructors",
+    copy: "Onboard, review commission terms, suspend or offboard.",
+  },
+  {
+    to: "/admin/learners" as const,
+    icon: Users,
+    title: "Learners",
+    copy: "Every learner account — view enrollments, suspend or reactivate.",
+  },
+  {
+    to: "/admin/courses" as const,
+    icon: BookOpen,
+    title: "Courses",
+    copy: "Every course across every instructor — publish, archive, feature.",
+  },
+  {
+    to: "/admin/partners" as const,
+    icon: Building2,
+    title: "Partners",
+    copy: "Co-branded organizations and their certificate details.",
+  },
+  {
+    to: "/admin/whatsapp" as const,
+    icon: MessageCircle,
+    title: "WhatsApp broadcasts",
+    copy: "Compose and send course offers to opted-in learners.",
+  },
+  {
+    to: "/link-whatsapp" as const,
+    icon: QrCode,
+    title: "Link WhatsApp",
+    copy: "Set the dedicated number and scan the QR to connect it.",
+  },
+];
 
 export const Route = createFileRoute("/admin/")({
-  beforeLoad: () => {
-    // redirect() returns a plain options object by design, not an Error — TanStack Router's own API.
-    // eslint-disable-next-line @typescript-eslint/only-throw-error
-    throw redirect({ to: "/admin/instructors" });
+  beforeLoad: ({ context, location }) => {
+    requireSignedIn(context, location);
   },
+  head: () => ({ meta: [{ title: "Admin · CENTOP ACADEMY" }] }),
+  component: AdminHubPage,
 });
+
+function AdminHubPage() {
+  const { user } = Route.useRouteContext();
+  if (!user?.roles.includes("ADMIN")) return <AdminOnlyFallback />;
+
+  return (
+    <AppPageFrame>
+      <section className="learner-dashboard wrap">
+        <div className="dashboard-title-row">
+          <div>
+            <span className="eyebrow">Admin</span>
+            <h1>CENTOP Academy admin.</h1>
+            <p>Oversight and management for everything running on the platform.</p>
+          </div>
+        </div>
+
+        <div className="admin-panel">
+          <div className="dashboard-goal-list">
+            {SECTIONS.map(({ to, icon: Icon, title, copy }) => (
+              <Link to={to} key={to} className="dashboard-goal admin-hub-row">
+                <Icon size={20} />
+                <div className="studio-draft-copy">
+                  <label>{title}</label>
+                  <small>{copy}</small>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
+    </AppPageFrame>
+  );
+}

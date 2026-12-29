@@ -51,6 +51,9 @@ export class AuthService {
     if (!user?.passwordHash || !(await this.passwordHasher.verify(password, user.passwordHash))) {
       throw new UnauthorizedException("Invalid email or password");
     }
+    if (user.deletedAt) {
+      throw new UnauthorizedException("This account has been suspended");
+    }
     return this.issueSession(user);
   }
 
@@ -61,7 +64,8 @@ export class AuthService {
   async resolveUser(token: string): Promise<UserWithRoles | null> {
     const session = await this.sessionRepository.findByTokenHash(hashSessionToken(token));
     if (!session || session.expiresAt < new Date()) return null;
-    return this.userAuthRepository.findById(session.userId);
+    const user = await this.userAuthRepository.findById(session.userId);
+    return user && !user.deletedAt ? user : null;
   }
 
   toMeResponse(user: UserWithRoles): MeResponse {

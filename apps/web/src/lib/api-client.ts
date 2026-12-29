@@ -1,8 +1,13 @@
 import type {
   AcceptInviteRequest,
+  AdminCourseListQuery,
+  AdminCourseSummary,
   AdminInstructorDetail,
   AdminInstructorListQuery,
   AdminInstructorSummary,
+  AdminLearnerDetail,
+  AdminLearnerListQuery,
+  AdminLearnerSummary,
   ApprovalsInboxResponse,
   AuthSessionResponse,
   CertificateStatusResponse,
@@ -11,6 +16,7 @@ import type {
   CourseListQuery,
   CourseListResponse,
   CourseOutline,
+  CourseStatus,
   CreateBroadcastRequest,
   CreateLinkTokenResponse,
   DashboardResponse,
@@ -841,6 +847,95 @@ export const fetchMyInstructorAgreement = createServerFn({ method: "GET" }).hand
     return (await response.json()) as MyInstructorAgreementResponse;
   },
 );
+
+// ---------------------------------------------------------------------------
+// Admin oversight — all learners, all courses (view + suspend/reactivate,
+// publish/unpublish/feature). Not a content editor.
+// ---------------------------------------------------------------------------
+
+export const fetchAdminLearners = createServerFn({ method: "GET" })
+  .validator((query: AdminLearnerListQuery) => query)
+  .handler(async ({ data }): Promise<AdminLearnerSummary[]> => {
+    const params = new URLSearchParams();
+    if (data.search) params.set("search", data.search);
+    const response = await fetch(apiUrl(`/admin/learners?${params.toString()}`), {
+      headers: authHeader(),
+    });
+    if (!response.ok) {
+      throw new Error(`Fetching learners failed with status ${String(response.status)}`);
+    }
+    return (await response.json()) as AdminLearnerSummary[];
+  });
+
+export const fetchAdminLearner = createServerFn({ method: "GET" })
+  .validator((id: string) => id)
+  .handler(async ({ data: id }): Promise<AdminLearnerDetail | null> => {
+    const response = await fetch(apiUrl(`/admin/learners/${encodeURIComponent(id)}`), {
+      headers: authHeader(),
+    });
+    if (response.status === 404) return null;
+    if (!response.ok) {
+      throw new Error(`Fetching learner "${id}" failed with status ${String(response.status)}`);
+    }
+    return (await response.json()) as AdminLearnerDetail;
+  });
+
+export const updateLearnerStatus = createServerFn({ method: "POST" })
+  .validator((input: { id: string; action: "suspend" | "reactivate" }) => input)
+  .handler(async ({ data }): Promise<AdminLearnerSummary> => {
+    const response = await fetch(apiUrl(`/admin/learners/${encodeURIComponent(data.id)}/status`), {
+      method: "PATCH",
+      headers: { "content-type": "application/json", ...authHeader() },
+      body: JSON.stringify({ action: data.action }),
+    });
+    if (!response.ok) {
+      throw new Error((await parseErrorDetail(response)) ?? "Could not update this learner");
+    }
+    return (await response.json()) as AdminLearnerSummary;
+  });
+
+export const fetchAdminCourses = createServerFn({ method: "GET" })
+  .validator((query: AdminCourseListQuery) => query)
+  .handler(async ({ data }): Promise<AdminCourseSummary[]> => {
+    const params = new URLSearchParams();
+    if (data.search) params.set("search", data.search);
+    if (data.status) params.set("status", data.status);
+    const response = await fetch(apiUrl(`/admin/courses?${params.toString()}`), {
+      headers: authHeader(),
+    });
+    if (!response.ok) {
+      throw new Error(`Fetching courses failed with status ${String(response.status)}`);
+    }
+    return (await response.json()) as AdminCourseSummary[];
+  });
+
+export const updateAdminCourseStatus = createServerFn({ method: "POST" })
+  .validator((input: { id: string; status: CourseStatus }) => input)
+  .handler(async ({ data }): Promise<AdminCourseSummary> => {
+    const response = await fetch(apiUrl(`/admin/courses/${encodeURIComponent(data.id)}/status`), {
+      method: "PATCH",
+      headers: { "content-type": "application/json", ...authHeader() },
+      body: JSON.stringify({ status: data.status }),
+    });
+    if (!response.ok) {
+      throw new Error((await parseErrorDetail(response)) ?? "Could not update this course");
+    }
+    return (await response.json()) as AdminCourseSummary;
+  });
+
+export const updateAdminCourseFeatured = createServerFn({ method: "POST" })
+  .validator((input: { id: string; isFeatured: boolean }) => input)
+  .handler(async ({ data }): Promise<AdminCourseSummary> => {
+    const response = await fetch(apiUrl(`/admin/courses/${encodeURIComponent(data.id)}/featured`), {
+      method: "PATCH",
+      headers: { "content-type": "application/json", ...authHeader() },
+      body: JSON.stringify({ isFeatured: data.isFeatured }),
+    });
+    if (!response.ok) {
+      throw new Error((await parseErrorDetail(response)) ?? "Could not update this course");
+    }
+    return (await response.json()) as AdminCourseSummary;
+  });
 
 // ---------------------------------------------------------------------------
 // WhatsApp — account linking (learner-facing) and broadcasts (admin-facing).

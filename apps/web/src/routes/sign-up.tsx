@@ -71,7 +71,7 @@ function SignUpPage() {
             <Input id={emailId} name="email" type="email" required placeholder="you@example.com" />
             <Label htmlFor={passwordId}>Password</Label>
             <Input id={passwordId} name="password" type="password" required minLength={8} />
-            <Label htmlFor={phoneId}>WhatsApp number (optional)</Label>
+            <Label htmlFor={phoneId}>Phone number (optional)</Label>
             <Input id={phoneId} name="phone" type="tel" placeholder="e.g. 0737107001" />
             <Button type="submit" disabled={register.isPending}>
               {register.isPending ? "Creating account…" : "Create account"}
