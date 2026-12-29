@@ -26,6 +26,9 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @centop/db db:generate
+        env:
+          DATABASE_URL: postgresql://centop:centop@localhost:5432/centop
       - run: pnpm turbo run lint
 
   typecheck:
@@ -40,6 +43,9 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @centop/db db:generate
+        env:
+          DATABASE_URL: postgresql://centop:centop@localhost:5432/centop
       - run: pnpm turbo run typecheck
 
   test:
