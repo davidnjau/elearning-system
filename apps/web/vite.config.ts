@@ -7,4 +7,5 @@ export default defineConfig({
   resolve: { tsconfigPaths: true },
   plugins: [tanstackStart(), viteReact(), tailwindcss()],
   server: { port: 3000 },
+  preview: { allowedHosts: ["centop.centafrique.com"] },
 });
