@@ -1570,6 +1570,26 @@
 .admin-detail-header > span {
   margin-left: auto;
 }
+.admin-detail-header .admin-partner-swatch {
+  margin-left: 0;
+}
+.partner-detail-meta {
+  display: flex;
+  gap: 28px;
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+}
+.partner-detail-meta dt {
+  font-size: 11px;
+  color: var(--muted-foreground);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.partner-detail-meta dd {
+  margin: 4px 0 0;
+  font-weight: 650;
+}
 .admin-detail-section {
   display: grid;
   gap: 10px;
@@ -1614,6 +1634,24 @@
   /* Same fix as .admin-instructor-row — three ghost-button actions are
      flex-shrink:0, so at narrow widths this row has to wrap or overflow. */
   flex-wrap: wrap;
+}
+.broadcast-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 20px;
+}
+.broadcast-history-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  padding: 16px;
+}
+.broadcast-history-item > button {
+  flex-shrink: 0;
 }
 .admin-partner-swatch {
   width: 36px;

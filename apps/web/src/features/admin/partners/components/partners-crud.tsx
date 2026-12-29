@@ -20,7 +20,11 @@ function PartnerRow({ partner }: { partner: Partner }) {
         aria-hidden="true"
       />
       <div className="studio-draft-copy">
-        <label>{partner.name}</label>
+        <label>
+          <Link to="/admin/partners/$id" params={{ id: partner.id }}>
+            {partner.name}
+          </Link>
+        </label>
         <small>
           {partner.signatoryName
             ? `${partner.signatoryName} · ${partner.signatoryTitle ?? ""}`
@@ -30,7 +34,7 @@ function PartnerRow({ partner }: { partner: Partner }) {
       <div className="studio-draft-actions">
         <Button variant="ghost" size="sm" asChild>
           <Link to="/admin/partners/$id" params={{ id: partner.id }}>
-            Instructors
+            View
           </Link>
         </Button>
         <Button

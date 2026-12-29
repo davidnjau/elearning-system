@@ -123,9 +123,9 @@ export function BroadcastComposer() {
       {!broadcasts || broadcasts.length === 0 ? (
         <p className="feature-note">No broadcasts sent yet.</p>
       ) : (
-        <div className="dashboard-goal-list">
+        <div className="broadcast-history-list">
           {broadcasts.map((broadcast) => (
-            <div className="dashboard-goal" key={broadcast.id}>
+            <div className="broadcast-history-item" key={broadcast.id}>
               <div className="studio-draft-copy">
                 <label>{broadcast.body}</label>
                 <small>

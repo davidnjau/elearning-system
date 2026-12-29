@@ -169,7 +169,12 @@ export function LearnerDetail({ learner }: { learner: AdminLearnerDetail }) {
                     {enrollment.courseTitle}
                   </Link>
                 </label>
-                <small>Enrolled {new Date(enrollment.enrolledAt).toLocaleDateString()}</small>
+                <small>
+                  Enrolled {new Date(enrollment.enrolledAt).toLocaleDateString()} ·{" "}
+                  {enrollment.priceKsh === 0
+                    ? "Free"
+                    : `KSh ${enrollment.priceKsh.toLocaleString("en-KE")} (est.)`}
+                </small>
               </div>
             </div>
           ))}

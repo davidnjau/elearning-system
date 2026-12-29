@@ -9,7 +9,9 @@ const adminLearnerInclude = {
 
 const adminLearnerDetailInclude = {
   enrollments: {
-    include: { course: { select: { id: true, slug: true, title: true } } },
+    include: {
+      course: { select: { id: true, slug: true, title: true, priceMinor: true } },
+    },
     orderBy: { enrolledAt: "desc" },
   },
 } satisfies Prisma.UserInclude;

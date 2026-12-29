@@ -31,6 +31,7 @@ export class AdminLearnersService {
         courseSlug: enrollment.course.slug,
         courseTitle: enrollment.course.title,
         enrolledAt: enrollment.enrolledAt.toISOString(),
+        priceKsh: Math.round(enrollment.course.priceMinor / 100),
       })),
     };
   }

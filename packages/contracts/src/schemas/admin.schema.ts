@@ -245,6 +245,11 @@ export const AdminLearnerEnrollmentSchema = z.object({
   courseSlug: z.string(),
   courseTitle: z.string(),
   enrolledAt: z.iso.datetime(),
+  /// The course's list price at lookup time — not a confirmed real payment,
+  /// same caveat as the admin finance dashboard (no payment gateway wired
+  /// yet). Shown as "amount paid" in the UI for now since that's the only
+  /// honest estimate available.
+  priceKsh: z.number().int(),
 });
 export type AdminLearnerEnrollment = z.infer<typeof AdminLearnerEnrollmentSchema>;
 

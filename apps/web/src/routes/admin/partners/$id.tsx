@@ -45,6 +45,35 @@ function AdminPartnerDetailContent() {
             <h1>{partner.name}.</h1>
           </div>
         </div>
+
+        <div className="admin-panel">
+          <div className="admin-detail-header">
+            <span
+              className="admin-partner-swatch"
+              style={{ background: partner.brandColor ?? "var(--sage)" }}
+              aria-hidden="true"
+            />
+            <div>
+              <h2>{partner.name}</h2>
+              <p className="feature-note">
+                {partner.signatoryName
+                  ? `${partner.signatoryName}${partner.signatoryTitle ? ` · ${partner.signatoryTitle}` : ""}`
+                  : "No signatory set"}
+              </p>
+            </div>
+          </div>
+          <dl className="partner-detail-meta">
+            <div>
+              <dt>Status</dt>
+              <dd>{partner.isActive ? "Active" : "Deactivated"}</dd>
+            </div>
+            <div>
+              <dt>Partner since</dt>
+              <dd>{new Date(partner.createdAt).toLocaleDateString()}</dd>
+            </div>
+          </dl>
+        </div>
+
         <PartnerInstructorRoster partner={partner} />
       </section>
     </AppPageFrame>
