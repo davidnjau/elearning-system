@@ -11,6 +11,7 @@ export * from "./schemas/instructor.schema.js";
 export * from "./schemas/newsletter.schema.js";
 export * from "./schemas/quiz.schema.js";
 export * from "./schemas/studio.schema.js";
+export * from "./schemas/whatsapp.schema.js";
 
 // Re-exported once `pnpm --filter @centop/contracts generate` has produced a
 // typed client from the live API's OpenAPI spec (see orval.config.ts).

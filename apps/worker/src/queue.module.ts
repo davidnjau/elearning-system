@@ -3,6 +3,11 @@ import { Module } from "@nestjs/common";
 import { Redis as IORedis } from "ioredis";
 
 export const HEARTBEAT_QUEUE = "heartbeat";
+/// Shared by name only (not a shared TS constant) with apps/api's producer-only
+/// registration of the same queue — apps/api enqueues WhatsAppSend jobs here,
+/// this app is the only consumer. Keep the literal in sync with
+/// apps/api/src/modules/whatsapp/services/whatsapp-send.service.ts.
+export const WHATSAPP_OUTBOUND_QUEUE = "whatsapp-outbound";
 
 @Module({
   imports: [
@@ -13,7 +18,7 @@ export const HEARTBEAT_QUEUE = "heartbeat";
         maxRetriesPerRequest: null,
       }),
     }),
-    BullModule.registerQueue({ name: HEARTBEAT_QUEUE }),
+    BullModule.registerQueue({ name: HEARTBEAT_QUEUE }, { name: WHATSAPP_OUTBOUND_QUEUE }),
   ],
   exports: [BullModule],
 })

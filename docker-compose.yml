@@ -70,6 +70,21 @@ services:
       - "8026:8025"
       - "1026:1025"
 
+  # Self-hosted WhatsApp gateway (unofficial WhatsApp Web protocol) — the
+  # worker links a real phone number by scanning a QR WAHA exposes once its
+  # session enters SCAN_QR_CODE, and configures the webhook URL/HMAC key via
+  # WAHA's session-create API (see apps/worker/src/whatsapp/bootstrap.ts) —
+  # not container env vars, WAHA doesn't take webhook config that way.
+  # Internal-only: apps/api/apps/worker call it over the compose network,
+  # no host port needs publishing. On Apple Silicon set
+  # WAHA_IMAGE=devlikeapro/waha:arm in .env.
+  waha:
+    image: ${WAHA_IMAGE:-devlikeapro/waha:latest}
+    environment:
+      WAHA_API_KEY: ${WAHA_API_KEY:-dev-waha-key}
+    volumes:
+      - waha-sessions:/app/.sessions
+
   api:
     build:
       context: .
@@ -83,6 +98,7 @@ services:
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-centop}:${POSTGRES_PASSWORD:-centop}@postgres:5432/${POSTGRES_DB:-centop}
       REDIS_URL: redis://redis:6379
+      WAHA_URL: http://waha:3000
     ports:
       - "3001:3001"
 
@@ -95,9 +111,13 @@ services:
         condition: service_healthy
       postgres:
         condition: service_healthy
+      waha:
+        condition: service_started
     env_file: .env
     environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-centop}:${POSTGRES_PASSWORD:-centop}@postgres:5432/${POSTGRES_DB:-centop}
       REDIS_URL: redis://redis:6379
+      WAHA_URL: http://waha:3000
 
   web:
     build:
@@ -115,3 +135,4 @@ volumes:
   pgdata:
   seaweedfs-data:
   clamav-data:
+  waha-sessions:

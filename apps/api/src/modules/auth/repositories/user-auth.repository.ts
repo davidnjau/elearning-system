@@ -22,6 +22,28 @@ export class UserAuthRepository {
     return this.prisma.user.findUnique({ where: { id }, include: userWithRolesInclude });
   }
 
+  findByPhone(phone: string): Promise<UserWithRoles | null> {
+    return this.prisma.user.findUnique({ where: { phone }, include: userWithRolesInclude });
+  }
+
+  setPhone(userId: string, phone: string): Promise<UserWithRoles> {
+    return this.prisma.user.update({
+      where: { id: userId },
+      data: { phone, whatsappOptedInAt: new Date() },
+      include: userWithRolesInclude,
+    });
+  }
+
+  /// Opt-in/opt-out of proactive WhatsApp sends — independent of `phone`
+  /// being linked, so STOP never un-links the account, only silences it.
+  setWhatsAppOptIn(userId: string, optedIn: boolean): Promise<UserWithRoles> {
+    return this.prisma.user.update({
+      where: { id: userId },
+      data: { whatsappOptedInAt: optedIn ? new Date() : null },
+      include: userWithRolesInclude,
+    });
+  }
+
   createLearner(name: string, email: string, passwordHash: string): Promise<UserWithRoles> {
     return this.createWithRole(name, email, passwordHash, "LEARNER");
   }

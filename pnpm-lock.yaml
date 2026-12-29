@@ -87,6 +87,9 @@ importers:
       fastify:
         specifier: 5.12.8
         version: 5.12.8
+      ioredis:
+        specifier: 6.1.0
+        version: 6.1.0
       nestjs-pino:
         specifier: 5.3.2
         version: 5.3.2(@nestjs/common@11.2.12(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@11.2.12(@nestjs/common@11.2.12(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(reflect-metadata@0.2.2)(rxjs@7.8.2))(pino-http@11.0.0)(pino@10.4.0)(rxjs@7.8.2)
@@ -236,6 +239,9 @@ importers:
 
   apps/worker:
     dependencies:
+      '@centop/db':
+        specifier: workspace:*
+        version: link:../../packages/db
       '@nestjs/bullmq':
         specifier: 11.0.5
         version: 11.0.5(@nestjs/common@11.2.12(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@11.2.12(@nestjs/common@11.2.12(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(reflect-metadata@0.2.2)(rxjs@7.8.2))(bullmq@6.7.10(ioredis@6.1.0)(pg@8.23.1))
@@ -248,6 +254,9 @@ importers:
       '@nestjs/schedule':
         specifier: 12.0.4
         version: 12.0.4(@nestjs/common@11.2.12(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@11.2.12(@nestjs/common@11.2.12(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(reflect-metadata@0.2.2)(rxjs@7.8.2))
+      '@prisma/adapter-pg':
+        specifier: 7.10.1
+        version: 7.10.1
       bullmq:
         specifier: 6.7.10
         version: 6.7.10(ioredis@6.1.0)(pg@8.23.1)

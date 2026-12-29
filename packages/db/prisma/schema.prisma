@@ -135,20 +135,27 @@ enum ApprovalStatus {
 /// Trimmed to Phase 1 fields only, plus a minimal email/password auth slice
 /// (see Session below) — no phone/OTP/2FA/OAuth yet (full Phase 2 auth).
 model User {
-  id           String    @id @default(uuid(7))
-  email        String?   @unique
+  id                String    @id @default(uuid(7))
+  email             String?   @unique
   /// Nullable — only email/password accounts set this. Swappable behind
   /// the API's PasswordHasher interface if a real provider lands later.
-  passwordHash String?
-  name         String
-  legalName    String?
-  avatarUrl    String?
-  locale       String    @default("en")
-  country      String?
-  timezone     String?
-  deletedAt    DateTime?
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  passwordHash      String?
+  name              String
+  legalName         String?
+  avatarUrl         String?
+  locale            String    @default("en")
+  country           String?
+  timezone          String?
+  /// E.164-ish digits, no "+" — set only via the WhatsAppLinkToken flow
+  /// (never by typing an email in chat), since WhatsApp only proves "this
+  /// phone sent this message," not account ownership on its own.
+  phone             String?   @unique
+  /// Consent for proactive sends (reminders/offers/nudges) — separate from
+  /// `phone` being linked, so unlinking/opting out doesn't lose the link.
+  whatsappOptedInAt DateTime?
+  deletedAt         DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
 
   roles                       UserRole[]
   instructorProfile           InstructorProfile?
@@ -161,6 +168,8 @@ model User {
   certificateDecisions        CertificateRequest[]  @relation("CertificateRequestDecidedBy")
   instructorInvitesSent       InstructorInvite[]    @relation("InstructorInviteInvitedBy")
   instructorAgreementsCreated InstructorAgreement[] @relation("InstructorAgreementCreatedBy")
+  whatsappLinkTokens          WhatsAppLinkToken[]
+  whatsappBroadcastsCreated   WhatsAppBroadcast[]   @relation("WhatsAppBroadcastCreatedBy")
 }
 
 /// Opaque-token session store (not JWT) — tokenHash is a sha256 of the
@@ -296,12 +305,13 @@ model Course {
   createdAt                   DateTime             @default(now())
   updatedAt                   DateTime             @updatedAt
 
-  category         Category        @relation(fields: [categoryId], references: [id])
-  instructor       User            @relation("CourseInstructor", fields: [instructorUserId], references: [id])
-  partner          Partner?        @relation(fields: [partnerId], references: [id])
-  versions         CourseVersion[]
-  publishedVersion CourseVersion?  @relation("PublishedVersion", fields: [publishedVersionId], references: [id])
-  enrollments      Enrollment[]
+  category           Category            @relation(fields: [categoryId], references: [id])
+  instructor         User                @relation("CourseInstructor", fields: [instructorUserId], references: [id])
+  partner            Partner?            @relation(fields: [partnerId], references: [id])
+  versions           CourseVersion[]
+  publishedVersion   CourseVersion?      @relation("PublishedVersion", fields: [publishedVersionId], references: [id])
+  enrollments        Enrollment[]
+  whatsappBroadcasts WhatsAppBroadcast[]
 
   @@index([status, categoryId])
   @@index([isFree, format, level, language])
@@ -613,4 +623,107 @@ model InstructorAgreement {
   createdBy  User              @relation("InstructorAgreementCreatedBy", fields: [createdById], references: [id])
 
   @@index([instructorId, effectiveFrom])
+}
+
+// ---------------------------------------------------------------------------
+// WhatsApp (self-hosted WAHA gateway) — never call the provider directly
+// from anywhere except apps/worker's send processor. Every other module
+// writes a WhatsAppSend row and enqueues a job; see the implementation plan.
+// ---------------------------------------------------------------------------
+
+/// Issued by an already-authenticated web session; consumed only when the
+/// exact raw token arrives back as a WhatsApp message from some phone
+/// number, which is what binds User.phone — proves both "this browser
+/// session already authenticated as this user" and "this phone sent that
+/// exact code." Mirrors InstructorInvite's tokenHash pattern.
+model WhatsAppLinkToken {
+  id         String    @id @default(uuid(7))
+  userId     String
+  tokenHash  String    @unique
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+/// One row per WhatsApp phone number — conversation state for whichever
+/// flow (link-account, browse, enrol) is currently active. `context` carries
+/// flow-specific data (e.g. the course ids last shown while browsing) so a
+/// reply like "3" resolves unambiguously without a new table per flow.
+model WhatsAppSession {
+  chatPhone String   @id
+  flow      String?
+  state     String?
+  context   Json     @default("{}")
+  updatedAt DateTime @updatedAt
+}
+
+/// Inbound/outbound message log + delivery-ack tracking. Also what the
+/// webhook dedupes against isn't this table — see WhatsAppWebhookEvent —
+/// this is purely the message history.
+model WhatsAppMessage {
+  id          String   @id @default(uuid(7))
+  waMessageId String   @unique
+  chatPhone   String
+  fromMe      Boolean
+  type        String
+  body        String?
+  mediaJson   Json?
+  ack         String?
+  createdAt   DateTime @default(now())
+
+  @@index([chatPhone, createdAt])
+}
+
+/// The durable send-queue row a BullMQ job in apps/worker reads — the
+/// status source of truth, independent of BullMQ's own retry bookkeeping.
+/// No module may call the WAHA client directly; everything funnels through
+/// a row here plus an enqueued job.
+model WhatsAppSend {
+  id          String    @id @default(uuid(7))
+  chatPhone   String
+  module      String
+  kind        String
+  payload     Json
+  status      String    @default("queued")
+  scheduledAt DateTime?
+  sentAt      DateTime?
+  waMessageId String?
+  error       String?
+  attempts    Int       @default(0)
+  createdAt   DateTime  @default(now())
+
+  @@index([chatPhone, createdAt])
+  @@index([status])
+}
+
+/// Dedup table — WAHA may redeliver a webhook; insert-with-conflict-ignore
+/// on eventKey before processing, same idiom as the reference bot's
+/// webhook_events table.
+model WhatsAppWebhookEvent {
+  id          String    @id @default(uuid(7))
+  eventKey    String    @unique
+  eventType   String
+  payload     Json
+  processedAt DateTime?
+  error       String?
+  createdAt   DateTime  @default(now())
+}
+
+/// An admin-composed "new offer" — one row per broadcast; fan-out creates
+/// one WhatsAppSend per opted-in User.phone.
+model WhatsAppBroadcast {
+  id          String   @id @default(uuid(7))
+  createdById String
+  body        String
+  courseId    String?
+  status      String   @default("draft")
+  sentCount   Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  createdBy User    @relation("WhatsAppBroadcastCreatedBy", fields: [createdById], references: [id])
+  course    Course? @relation(fields: [courseId], references: [id])
 }

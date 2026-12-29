@@ -14,6 +14,9 @@ async function bootstrap(): Promise<void> {
 
   const app = await NestFactory.create<NestFastifyApplication>(AppModule, new FastifyAdapter(), {
     bufferLogs: true,
+    // Needed so the WhatsApp webhook can verify WAHA's HMAC signature
+    // against the exact raw bytes it signed, before any JSON parsing.
+    rawBody: true,
   });
 
   app.useLogger(app.get(Logger));

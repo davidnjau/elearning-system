@@ -11,6 +11,8 @@ import type {
   CourseListQuery,
   CourseListResponse,
   CourseOutline,
+  CreateBroadcastRequest,
+  CreateLinkTokenResponse,
   DashboardResponse,
   EnrollResponse,
   HealthResponse,
@@ -38,6 +40,7 @@ import type {
   StudioModulePatch,
   StudioValidationIssue,
   SubmitQuizAttemptResponse,
+  WhatsAppBroadcast,
 } from "@centop/contracts";
 import { createServerFn } from "@tanstack/react-start";
 
@@ -834,3 +837,44 @@ export const fetchMyInstructorAgreement = createServerFn({ method: "GET" }).hand
     return (await response.json()) as MyInstructorAgreementResponse;
   },
 );
+
+// ---------------------------------------------------------------------------
+// WhatsApp — account linking (learner-facing) and broadcasts (admin-facing).
+// ---------------------------------------------------------------------------
+
+export const createWhatsAppLinkToken = createServerFn({ method: "POST" }).handler(
+  async (): Promise<CreateLinkTokenResponse> => {
+    const response = await fetch(apiUrl("/me/whatsapp/link-token"), {
+      method: "POST",
+      headers: authHeader(),
+    });
+    if (!response.ok) {
+      throw new Error((await parseErrorDetail(response)) ?? "Could not create a link code");
+    }
+    return (await response.json()) as CreateLinkTokenResponse;
+  },
+);
+
+export const fetchWhatsAppBroadcasts = createServerFn({ method: "GET" }).handler(
+  async (): Promise<WhatsAppBroadcast[]> => {
+    const response = await fetch(apiUrl("/admin/whatsapp/broadcasts"), { headers: authHeader() });
+    if (!response.ok) {
+      throw new Error(`Fetching broadcasts failed with status ${String(response.status)}`);
+    }
+    return (await response.json()) as WhatsAppBroadcast[];
+  },
+);
+
+export const createWhatsAppBroadcast = createServerFn({ method: "POST" })
+  .validator((input: CreateBroadcastRequest) => input)
+  .handler(async ({ data }): Promise<WhatsAppBroadcast> => {
+    const response = await fetch(apiUrl("/admin/whatsapp/broadcasts"), {
+      method: "POST",
+      headers: { "content-type": "application/json", ...authHeader() },
+      body: JSON.stringify(data),
+    });
+    if (!response.ok) {
+      throw new Error((await parseErrorDetail(response)) ?? "Could not send the broadcast");
+    }
+    return (await response.json()) as WhatsAppBroadcast;
+  });

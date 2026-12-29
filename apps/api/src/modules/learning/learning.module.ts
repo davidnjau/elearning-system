@@ -50,5 +50,6 @@ import { QuizService } from "./services/quiz.service.js";
     UnlockRequestRepository,
     CertificateRequestRepository,
   ],
+  exports: [EnrollmentService, ProgressService],
 })
 export class LearningModule {}

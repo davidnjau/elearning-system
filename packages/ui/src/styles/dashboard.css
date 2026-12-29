@@ -244,6 +244,11 @@
 .dashboard-empty p {
   font-size: 13px;
 }
+.whatsapp-link-card {
+  margin-top: 24px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
 .sample-login-page {
   max-width: 660px;
   min-height: 560px;
