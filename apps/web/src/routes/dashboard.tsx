@@ -5,7 +5,7 @@ import { ArrowRight, CheckCircle2 } from "lucide-react";
 import { AppPageFrame } from "../components/app-page-frame.js";
 import { CertificateBanner } from "../features/dashboard/components/certificate-banner.js";
 import { dashboardQueryOptions, useDashboard } from "../features/dashboard/hooks/use-dashboard.js";
-import { LinkWhatsAppCard } from "../features/whatsapp/components/link-whatsapp-card.js";
+import { NotificationPreferencesCard } from "../features/whatsapp/components/notification-preferences-card.js";
 
 const FORMAT_LABEL: Record<string, string> = {
   SELF_PACED: "Self-paced",
@@ -106,7 +106,7 @@ function DashboardPage() {
             ))}
           </div>
         )}
-        <LinkWhatsAppCard />
+        <NotificationPreferencesCard />
       </section>
     </AppPageFrame>
   );

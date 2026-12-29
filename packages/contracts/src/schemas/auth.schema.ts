@@ -29,6 +29,9 @@ export const MeResponseSchema = z.object({
   /// Set only for INSTRUCTOR accounts — links to their public profile slug.
   instructorSlug: z.string().nullable(),
   phone: z.string().nullable(),
+  /// Whether this user currently receives proactive WhatsApp sends
+  /// (reminders/offers) — independent of whether `phone` is set at all.
+  whatsappOptedIn: z.boolean(),
 });
 
 export type MeResponse = z.infer<typeof MeResponseSchema>;
@@ -39,3 +42,16 @@ export const AuthSessionResponseSchema = z.object({
 });
 
 export type AuthSessionResponse = z.infer<typeof AuthSessionResponseSchema>;
+
+export const ForgotPasswordRequestSchema = z.object({
+  email: z.email(),
+});
+
+export type ForgotPasswordRequest = z.infer<typeof ForgotPasswordRequestSchema>;
+
+export const ResetPasswordRequestSchema = z.object({
+  token: z.string().min(1),
+  newPassword: z.string().min(8),
+});
+
+export type ResetPasswordRequest = z.infer<typeof ResetPasswordRequestSchema>;

@@ -77,6 +77,7 @@ export class AuthService {
       roles: user.roles.map((role) => role.role),
       instructorSlug: user.instructorProfile?.slug ?? null,
       phone: user.phone,
+      whatsappOptedIn: Boolean(user.whatsappOptedInAt),
     };
   }
 

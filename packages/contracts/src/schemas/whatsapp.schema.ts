@@ -7,6 +7,20 @@ export const CreateLinkTokenResponseSchema = z.object({
 });
 export type CreateLinkTokenResponse = z.infer<typeof CreateLinkTokenResponseSchema>;
 
+export const UpdateNotificationPreferenceRequestSchema = z.object({
+  optedIn: z.boolean(),
+});
+
+export type UpdateNotificationPreferenceRequest = z.infer<
+  typeof UpdateNotificationPreferenceRequestSchema
+>;
+
+export const NotificationPreferenceResponseSchema = z.object({
+  optedIn: z.boolean(),
+});
+
+export type NotificationPreferenceResponse = z.infer<typeof NotificationPreferenceResponseSchema>;
+
 export const WhatsAppBroadcastAudienceSchema = z.enum([
   "ALL",
   "INSTRUCTORS",

@@ -102,4 +102,10 @@ export class UserAuthRepository {
       include: userWithRolesInclude,
     });
   }
+
+  updatePassword(userId: string, passwordHash: string): Promise<void> {
+    return this.prisma.user
+      .update({ where: { id: userId }, data: { passwordHash } })
+      .then(() => undefined);
+  }
 }

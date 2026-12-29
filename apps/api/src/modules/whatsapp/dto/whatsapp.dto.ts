@@ -1,7 +1,9 @@
 import {
   CreateBroadcastRequestSchema,
   CreateLinkTokenResponseSchema,
+  NotificationPreferenceResponseSchema,
   SetWhatsAppLinkNumberRequestSchema,
+  UpdateNotificationPreferenceRequestSchema,
   WhatsAppBroadcastSchema,
   WhatsAppLinkNumberSchema,
   WhatsAppQrSchema,
@@ -10,6 +12,12 @@ import {
 import { createZodDto } from "nestjs-zod";
 
 export class CreateLinkTokenResponseDto extends createZodDto(CreateLinkTokenResponseSchema) {}
+export class UpdateNotificationPreferenceRequestDto extends createZodDto(
+  UpdateNotificationPreferenceRequestSchema,
+) {}
+export class NotificationPreferenceResponseDto extends createZodDto(
+  NotificationPreferenceResponseSchema,
+) {}
 export class CreateBroadcastRequestDto extends createZodDto(CreateBroadcastRequestSchema) {}
 export class WhatsAppBroadcastDto extends createZodDto(WhatsAppBroadcastSchema) {}
 export class WhatsAppSessionStatusDto extends createZodDto(WhatsAppSessionStatusSchema) {}

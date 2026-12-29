@@ -5,6 +5,7 @@ import { useId, type SubmitEvent } from "react";
 import { z } from "zod";
 
 import { AppPageFrame } from "../components/app-page-frame.js";
+import { PasswordInput } from "../features/auth/components/password-input.js";
 import { useLogin } from "../features/auth/hooks/use-login.js";
 import { stringField } from "../lib/form-data.js";
 
@@ -63,8 +64,19 @@ function SignInPage() {
           <form className="auth-form" onSubmit={handleSubmit}>
             <Label htmlFor={emailId}>Email</Label>
             <Input id={emailId} name="email" type="email" required placeholder="you@example.com" />
-            <Label htmlFor={passwordId}>Password</Label>
-            <Input id={passwordId} name="password" type="password" required minLength={1} />
+            <div className="auth-form-label-row">
+              <Label htmlFor={passwordId}>Password</Label>
+              <Link to="/forgot-password" className="auth-form-inline-link">
+                Forgot password?
+              </Link>
+            </div>
+            <PasswordInput
+              id={passwordId}
+              name="password"
+              required
+              minLength={1}
+              autoComplete="current-password"
+            />
             <Button type="submit" disabled={login.isPending}>
               {login.isPending ? "Signing in…" : "Sign in"}
             </Button>

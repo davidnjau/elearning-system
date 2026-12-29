@@ -170,6 +170,7 @@ model User {
   instructorAgreementsCreated InstructorAgreement[] @relation("InstructorAgreementCreatedBy")
   whatsappLinkTokens          WhatsAppLinkToken[]
   whatsappBroadcastsCreated   WhatsAppBroadcast[]   @relation("WhatsAppBroadcastCreatedBy")
+  passwordResetTokens         PasswordResetToken[]
 }
 
 /// Opaque-token session store (not JWT) — tokenHash is a sha256 of the
@@ -599,6 +600,23 @@ model InstructorInvite {
   proposedPartner Partner? @relation(fields: [proposedPartnerId], references: [id])
 
   @@index([email])
+}
+
+/// A "forgot password" request — tokenHash is a sha256 of the raw token
+/// emailed to the user, same pattern as InstructorInvite/Session above; the
+/// raw token never touches the DB. One-time use (usedAt set on redemption),
+/// short-lived (see auth/domain/reset-token.ts for the TTL).
+model PasswordResetToken {
+  id        String    @id @default(uuid(7))
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
 }
 
 /// Commission % + payout frequency an admin has set for an instructor.

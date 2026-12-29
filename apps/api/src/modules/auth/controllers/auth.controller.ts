@@ -5,17 +5,23 @@ import { CurrentToken } from "../decorators/current-token.decorator.js";
 import { CurrentUser } from "../decorators/current-user.decorator.js";
 import {
   AuthSessionResponseDto,
+  ForgotPasswordRequestDto,
   LoginRequestDto,
   MeResponseDto,
   RegisterRequestDto,
+  ResetPasswordRequestDto,
 } from "../dto/auth.dto.js";
 import { SessionGuard } from "../guards/session.guard.js";
 import type { UserWithRoles } from "../repositories/user-auth.repository.js";
 import { AuthService } from "../services/auth.service.js";
+import { PasswordResetService } from "../services/password-reset.service.js";
 
 @Controller("auth")
 export class AuthController {
-  constructor(private readonly authService: AuthService) {}
+  constructor(
+    private readonly authService: AuthService,
+    private readonly passwordResetService: PasswordResetService,
+  ) {}
 
   @Post("register")
   @ApiOperation({ summary: "Create a learner account" })
@@ -45,5 +51,19 @@ export class AuthController {
   @ApiOkResponse({ type: MeResponseDto })
   me(@CurrentUser() user: UserWithRoles): MeResponseDto {
     return this.authService.toMeResponse(user);
+  }
+
+  @Post("forgot-password")
+  @ApiOperation({ summary: "Request a password reset email" })
+  async forgotPassword(@Body() body: ForgotPasswordRequestDto): Promise<{ ok: true }> {
+    await this.passwordResetService.requestReset(body.email);
+    return { ok: true };
+  }
+
+  @Post("reset-password")
+  @ApiOperation({ summary: "Set a new password using a reset token" })
+  async resetPassword(@Body() body: ResetPasswordRequestDto): Promise<{ ok: true }> {
+    await this.passwordResetService.resetPassword(body.token, body.newPassword);
+    return { ok: true };
   }
 }

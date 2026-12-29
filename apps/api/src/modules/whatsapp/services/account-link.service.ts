@@ -77,4 +77,11 @@ export class AccountLinkService {
     await this.linkTokenRepository.markConsumed(record.id);
     return { userId: record.userId };
   }
+
+  /// Self-service mute/unmute — independent of `phone` itself, so muting
+  /// never un-links the number, only silences proactive sends to it.
+  async setNotificationPreference(userId: string, optedIn: boolean): Promise<{ optedIn: boolean }> {
+    await this.userAuthRepository.setWhatsAppOptIn(userId, optedIn);
+    return { optedIn };
+  }
 }

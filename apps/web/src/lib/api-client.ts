@@ -19,9 +19,9 @@ import type {
   CourseOutline,
   CourseStatus,
   CreateBroadcastRequest,
-  CreateLinkTokenResponse,
   DashboardResponse,
   EnrollResponse,
+  ForgotPasswordRequest,
   HealthResponse,
   HomeResponse,
   InstructorAgreement,
@@ -33,12 +33,14 @@ import type {
   MeResponse,
   MyInstructorAgreementResponse,
   NewsletterSubscribeResponse,
+  NotificationPreferenceResponse,
   Partner,
   PartnerInput,
   PartnerListQuery,
   PlatformSettingsValue,
   PromoteInstructorRequest,
   RegisterRequest,
+  ResetPasswordRequest,
   StartQuizAttemptResponse,
   StudioCourse,
   StudioCourseInput,
@@ -49,6 +51,7 @@ import type {
   StudioValidationIssue,
   SetWhatsAppLinkNumberRequest,
   SubmitQuizAttemptResponse,
+  UpdateNotificationPreferenceRequest,
   UpdatePlatformSettingsRequest,
   UpdateUserDetailsRequest,
   WhatsAppBroadcast,
@@ -266,6 +269,31 @@ export const loginUser = createServerFn({ method: "POST" })
     const session = (await response.json()) as AuthSessionResponse;
     setSessionCookie(session.token);
     return session.user;
+  });
+
+export const forgotPassword = createServerFn({ method: "POST" })
+  .validator((input: ForgotPasswordRequest) => input)
+  .handler(async ({ data }): Promise<void> => {
+    await fetch(apiUrl("/auth/forgot-password"), {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(data),
+    });
+  });
+
+export const resetPassword = createServerFn({ method: "POST" })
+  .validator((input: ResetPasswordRequest) => input)
+  .handler(async ({ data }): Promise<void> => {
+    const response = await fetch(apiUrl("/auth/reset-password"), {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    if (!response.ok) {
+      throw new Error(
+        (await parseErrorDetail(response)) ?? "This reset link is invalid or has expired",
+      );
+    }
   });
 
 export const logoutUser = createServerFn({ method: "POST" }).handler(async (): Promise<void> => {
@@ -1040,18 +1068,21 @@ export const updateAdminCourseFeatured = createServerFn({ method: "POST" })
 // WhatsApp — account linking (learner-facing) and broadcasts (admin-facing).
 // ---------------------------------------------------------------------------
 
-export const createWhatsAppLinkToken = createServerFn({ method: "POST" }).handler(
-  async (): Promise<CreateLinkTokenResponse> => {
-    const response = await fetch(apiUrl("/me/whatsapp/link-token"), {
-      method: "POST",
-      headers: authHeader(),
+export const updateWhatsAppNotifications = createServerFn({ method: "POST" })
+  .validator((input: UpdateNotificationPreferenceRequest) => input)
+  .handler(async ({ data }): Promise<NotificationPreferenceResponse> => {
+    const response = await fetch(apiUrl("/me/whatsapp/notifications"), {
+      method: "PATCH",
+      headers: { "content-type": "application/json", ...authHeader() },
+      body: JSON.stringify(data),
     });
     if (!response.ok) {
-      throw new Error((await parseErrorDetail(response)) ?? "Could not create a link code");
+      throw new Error(
+        (await parseErrorDetail(response)) ?? "Could not update your notification preference",
+      );
     }
-    return (await response.json()) as CreateLinkTokenResponse;
-  },
-);
+    return (await response.json()) as NotificationPreferenceResponse;
+  });
 
 export const fetchWhatsAppBroadcasts = createServerFn({ method: "GET" }).handler(
   async (): Promise<WhatsAppBroadcast[]> => {

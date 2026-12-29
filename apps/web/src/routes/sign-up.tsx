@@ -1,11 +1,17 @@
 import { Button, Input, Label } from "@centop/ui";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Sprout } from "lucide-react";
-import { useId, type SubmitEvent } from "react";
+import { useId, useState, type SubmitEvent } from "react";
 import { z } from "zod";
 
 import { AppPageFrame } from "../components/app-page-frame.js";
+import { PasswordInput } from "../features/auth/components/password-input.js";
+import {
+  PasswordMatchHint,
+  PasswordStrengthMeter,
+} from "../features/auth/components/password-strength-meter.js";
 import { useRegister } from "../features/auth/hooks/use-register.js";
+import { scorePasswordStrength } from "../features/auth/lib/password-strength.js";
 import { stringField } from "../lib/form-data.js";
 
 const searchSchema = z.object({
@@ -23,6 +29,8 @@ export const Route = createFileRoute("/sign-up")({
   component: SignUpPage,
 });
 
+const MIN_STRENGTH_SCORE = 2;
+
 function SignUpPage() {
   const search = Route.useSearch();
   const navigate = useNavigate();
@@ -30,14 +38,20 @@ function SignUpPage() {
   const nameId = useId();
   const emailId = useId();
   const passwordId = useId();
+  const confirmPasswordId = useId();
   const phoneId = useId();
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+
+  const strength = scorePasswordStrength(password);
+  const passwordsMatch = password.length > 0 && password === confirmPassword;
+  const canSubmit = strength.score >= MIN_STRENGTH_SCORE && passwordsMatch;
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const name = stringField(data, "name");
     const email = stringField(data, "email");
-    const password = stringField(data, "password");
     const phone = stringField(data, "phone").trim();
 
     register.mutate(
@@ -70,10 +84,30 @@ function SignUpPage() {
             <Label htmlFor={emailId}>Email</Label>
             <Input id={emailId} name="email" type="email" required placeholder="you@example.com" />
             <Label htmlFor={passwordId}>Password</Label>
-            <Input id={passwordId} name="password" type="password" required minLength={8} />
+            <PasswordInput
+              id={passwordId}
+              name="password"
+              required
+              minLength={8}
+              value={password}
+              onChange={setPassword}
+              autoComplete="new-password"
+            />
+            <PasswordStrengthMeter password={password} />
+            <Label htmlFor={confirmPasswordId}>Confirm password</Label>
+            <PasswordInput
+              id={confirmPasswordId}
+              name="confirmPassword"
+              required
+              minLength={8}
+              value={confirmPassword}
+              onChange={setConfirmPassword}
+              autoComplete="new-password"
+            />
+            <PasswordMatchHint password={password} confirmPassword={confirmPassword} />
             <Label htmlFor={phoneId}>Phone number (optional)</Label>
             <Input id={phoneId} name="phone" type="tel" placeholder="e.g. 0737107001" />
-            <Button type="submit" disabled={register.isPending}>
+            <Button type="submit" disabled={register.isPending || !canSubmit}>
               {register.isPending ? "Creating account…" : "Create account"}
             </Button>
           </form>
