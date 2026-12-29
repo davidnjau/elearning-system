@@ -21,7 +21,7 @@ export class AuthController {
   @ApiOperation({ summary: "Create a learner account" })
   @ApiOkResponse({ type: AuthSessionResponseDto })
   async register(@Body() body: RegisterRequestDto): Promise<AuthSessionResponseDto> {
-    return this.authService.register(body.name, body.email, body.password);
+    return this.authService.register(body.name, body.email, body.password, body.phone);
   }
 
   @Post("login")

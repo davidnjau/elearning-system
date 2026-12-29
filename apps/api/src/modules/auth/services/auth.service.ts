@@ -1,6 +1,7 @@
 import type { AuthSessionResponse, MeResponse } from "@centop/contracts";
 import { ConflictException, Injectable, UnauthorizedException } from "@nestjs/common";
 
+import { normalizePhone } from "../../whatsapp/domain/phone.js";
 import { BcryptPasswordHasher } from "../domain/password-hasher.js";
 import { generateSessionToken, hashSessionToken, SESSION_TTL_MS } from "../domain/session-token.js";
 import { SessionRepository } from "../repositories/session.repository.js";
@@ -16,14 +17,32 @@ export class AuthService {
     private readonly sessionRepository: SessionRepository,
   ) {}
 
-  async register(name: string, email: string, password: string): Promise<AuthSessionResponse> {
+  async register(
+    name: string,
+    email: string,
+    password: string,
+    phone?: string,
+  ): Promise<AuthSessionResponse> {
     const existing = await this.userAuthRepository.findByEmail(email);
     if (existing) {
       throw new ConflictException("An account with this email already exists");
     }
 
+    const normalizedPhone = phone ? normalizePhone(phone) : null;
+    if (phone && !normalizedPhone) {
+      throw new ConflictException("Enter a valid phone number, or leave it blank.");
+    }
+    if (normalizedPhone && (await this.userAuthRepository.findByPhone(normalizedPhone))) {
+      throw new ConflictException("An account with this phone number already exists");
+    }
+
     const passwordHash = await this.passwordHasher.hash(password);
-    const user = await this.userAuthRepository.createLearner(name, email, passwordHash);
+    const user = await this.userAuthRepository.createLearner(
+      name,
+      email,
+      passwordHash,
+      normalizedPhone ?? undefined,
+    );
     return this.issueSession(user);
   }
 
@@ -53,6 +72,7 @@ export class AuthService {
       avatarUrl: user.avatarUrl,
       roles: user.roles.map((role) => role.role),
       instructorSlug: user.instructorProfile?.slug ?? null,
+      phone: user.phone,
     };
   }
 

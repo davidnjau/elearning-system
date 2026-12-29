@@ -30,6 +30,7 @@ function SignUpPage() {
   const nameId = useId();
   const emailId = useId();
   const passwordId = useId();
+  const phoneId = useId();
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -37,9 +38,10 @@ function SignUpPage() {
     const name = stringField(data, "name");
     const email = stringField(data, "email");
     const password = stringField(data, "password");
+    const phone = stringField(data, "phone").trim();
 
     register.mutate(
-      { name, email, password },
+      { name, email, password, ...(phone && { phone }) },
       {
         onSuccess: () => {
           void navigate({ href: search.redirect ?? "/dashboard" });
@@ -69,6 +71,8 @@ function SignUpPage() {
             <Input id={emailId} name="email" type="email" required placeholder="you@example.com" />
             <Label htmlFor={passwordId}>Password</Label>
             <Input id={passwordId} name="password" type="password" required minLength={8} />
+            <Label htmlFor={phoneId}>WhatsApp number (optional)</Label>
+            <Input id={phoneId} name="phone" type="tel" placeholder="e.g. 0737107001" />
             <Button type="submit" disabled={register.isPending}>
               {register.isPending ? "Creating account…" : "Create account"}
             </Button>

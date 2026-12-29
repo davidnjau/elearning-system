@@ -44,8 +44,13 @@ export class UserAuthRepository {
     });
   }
 
-  createLearner(name: string, email: string, passwordHash: string): Promise<UserWithRoles> {
-    return this.createWithRole(name, email, passwordHash, "LEARNER");
+  createLearner(
+    name: string,
+    email: string,
+    passwordHash: string,
+    phone?: string,
+  ): Promise<UserWithRoles> {
+    return this.createWithRole(name, email, passwordHash, "LEARNER", phone);
   }
 
   /// Used by the admin instructor-invite accept flow to create a brand-new
@@ -56,6 +61,7 @@ export class UserAuthRepository {
     email: string,
     passwordHash: string | null,
     role: UserRoleType,
+    phone?: string,
   ): Promise<UserWithRoles> {
     return this.prisma.user.create({
       data: {
@@ -63,6 +69,7 @@ export class UserAuthRepository {
         email,
         passwordHash,
         roles: { create: { role } },
+        ...(phone && { phone, whatsappOptedInAt: new Date() }),
       },
       include: userWithRolesInclude,
     });
