@@ -41,6 +41,8 @@ import type {
   StudioValidationIssue,
   SubmitQuizAttemptResponse,
   WhatsAppBroadcast,
+  WhatsAppQr,
+  WhatsAppSessionStatus,
 } from "@centop/contracts";
 import { createServerFn } from "@tanstack/react-start";
 
@@ -878,3 +880,25 @@ export const createWhatsAppBroadcast = createServerFn({ method: "POST" })
     }
     return (await response.json()) as WhatsAppBroadcast;
   });
+
+export const fetchWhatsAppSessionStatus = createServerFn({ method: "GET" }).handler(
+  async (): Promise<WhatsAppSessionStatus> => {
+    const response = await fetch(apiUrl("/admin/whatsapp/session"), { headers: authHeader() });
+    if (!response.ok) {
+      throw new Error(
+        `Fetching WhatsApp session status failed with status ${String(response.status)}`,
+      );
+    }
+    return (await response.json()) as WhatsAppSessionStatus;
+  },
+);
+
+export const fetchWhatsAppQr = createServerFn({ method: "GET" }).handler(
+  async (): Promise<WhatsAppQr> => {
+    const response = await fetch(apiUrl("/admin/whatsapp/session/qr"), { headers: authHeader() });
+    if (!response.ok) {
+      throw new Error(`Fetching WhatsApp QR failed with status ${String(response.status)}`);
+    }
+    return (await response.json()) as WhatsAppQr;
+  },
+);

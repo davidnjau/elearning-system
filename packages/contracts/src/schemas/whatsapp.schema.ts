@@ -22,3 +22,13 @@ export const WhatsAppBroadcastSchema = z.object({
   createdAt: z.iso.datetime(),
 });
 export type WhatsAppBroadcast = z.infer<typeof WhatsAppBroadcastSchema>;
+
+export const WhatsAppSessionStatusSchema = z.object({
+  status: z.string(),
+});
+export type WhatsAppSessionStatus = z.infer<typeof WhatsAppSessionStatusSchema>;
+
+export const WhatsAppQrSchema = z.object({
+  qrDataUrl: z.string().nullable(),
+});
+export type WhatsAppQr = z.infer<typeof WhatsAppQrSchema>;

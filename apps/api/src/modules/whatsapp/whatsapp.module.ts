@@ -8,6 +8,7 @@ import { LearningModule } from "../learning/learning.module.js";
 
 import { AccountLinkController } from "./controllers/account-link.controller.js";
 import { AdminBroadcastController } from "./controllers/admin-broadcast.controller.js";
+import { AdminWhatsAppSessionController } from "./controllers/admin-session.controller.js";
 import { WhatsAppWebhookController } from "./controllers/whatsapp-webhook.controller.js";
 import { WhatsAppBroadcastRepository } from "./repositories/whatsapp-broadcast.repository.js";
 import { WhatsAppLinkTokenRepository } from "./repositories/whatsapp-link-token.repository.js";
@@ -18,6 +19,7 @@ import { WhatsAppWebhookEventRepository } from "./repositories/whatsapp-webhook-
 import { AccountLinkService } from "./services/account-link.service.js";
 import { BroadcastService } from "./services/broadcast.service.js";
 import { ConversationService } from "./services/conversation.service.js";
+import { WahaSessionService } from "./services/waha-session.service.js";
 import { WhatsAppSendService } from "./services/whatsapp-send.service.js";
 import { WHATSAPP_OUTBOUND_QUEUE } from "./whatsapp.constants.js";
 
@@ -33,12 +35,18 @@ import { WHATSAPP_OUTBOUND_QUEUE } from "./whatsapp.constants.js";
     }),
     BullModule.registerQueue({ name: WHATSAPP_OUTBOUND_QUEUE }),
   ],
-  controllers: [WhatsAppWebhookController, AccountLinkController, AdminBroadcastController],
+  controllers: [
+    WhatsAppWebhookController,
+    AccountLinkController,
+    AdminBroadcastController,
+    AdminWhatsAppSessionController,
+  ],
   providers: [
     AccountLinkService,
     ConversationService,
     WhatsAppSendService,
     BroadcastService,
+    WahaSessionService,
     WhatsAppSessionRepository,
     WhatsAppLinkTokenRepository,
     WhatsAppSendRepository,
