@@ -720,6 +720,11 @@ model WhatsAppBroadcast {
   createdById String
   body        String
   courseId    String?
+  /// ALL | INSTRUCTORS | LEARNERS | CUSTOM_PHONE — who the fan-out targeted.
+  audience    String   @default("ALL")
+  /// Set only when audience is CUSTOM_PHONE — a one-off number, not tied to
+  /// any User's opt-in (the admin explicitly addressed it directly).
+  customPhone String?
   status      String   @default("draft")
   sentCount   Int      @default(0)
   createdAt   DateTime @default(now())

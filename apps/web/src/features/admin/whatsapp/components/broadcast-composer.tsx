@@ -1,21 +1,37 @@
+import type { WhatsAppBroadcastAudience } from "@centop/contracts";
 import { Button, Textarea } from "@centop/ui";
 import { useState } from "react";
 
 import { useAdminBroadcasts, useCreateBroadcast } from "../hooks/use-admin-broadcasts.js";
 
+const AUDIENCE_LABEL: Record<WhatsAppBroadcastAudience, string> = {
+  ALL: "Everyone opted in",
+  INSTRUCTORS: "Instructors only",
+  LEARNERS: "Learners only",
+  CUSTOM_PHONE: "One phone number",
+};
+
 export function BroadcastComposer() {
   const [body, setBody] = useState("");
+  const [audience, setAudience] = useState<WhatsAppBroadcastAudience>("ALL");
+  const [customPhone, setCustomPhone] = useState("");
   const createBroadcast = useCreateBroadcast();
   const { data: broadcasts } = useAdminBroadcasts();
 
-  const canSend = body.trim().length > 0;
+  const canSend =
+    body.trim().length > 0 && (audience !== "CUSTOM_PHONE" || customPhone.trim().length > 0);
+
+  function reuse(previous: { body: string; audience: WhatsAppBroadcastAudience }) {
+    setBody(previous.body);
+    setAudience(previous.audience);
+  }
 
   return (
     <div className="admin-panel">
       <div className="dashboard-section-title">
         <div>
           <span className="eyebrow">New offer</span>
-          <h2>Broadcast to opted-in learners.</h2>
+          <h2>Broadcast over WhatsApp.</h2>
         </div>
       </div>
 
@@ -31,27 +47,66 @@ export function BroadcastComposer() {
         />
       </label>
 
+      <div className="admin-field-row" style={{ marginTop: 14 }}>
+        <label className="builder-field">
+          Send to
+          <select
+            className="builder-select"
+            value={audience}
+            onChange={(event) => {
+              setAudience(event.target.value as WhatsAppBroadcastAudience);
+            }}
+          >
+            {Object.entries(AUDIENCE_LABEL).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        {audience === "CUSTOM_PHONE" && (
+          <label className="builder-field">
+            Phone number
+            <input
+              type="tel"
+              value={customPhone}
+              onChange={(event) => {
+                setCustomPhone(event.target.value);
+              }}
+              placeholder="e.g. 0737107001"
+            />
+          </label>
+        )}
+      </div>
+
       {createBroadcast.isError && (
         <div className="auth-card-error" role="alert">
           {createBroadcast.error.message}
         </div>
       )}
 
-      <Button
-        disabled={!canSend || createBroadcast.isPending}
-        onClick={() => {
-          createBroadcast.mutate(
-            { body: body.trim() },
-            {
-              onSuccess: () => {
-                setBody("");
+      <div style={{ marginTop: 14 }}>
+        <Button
+          disabled={!canSend || createBroadcast.isPending}
+          onClick={() => {
+            createBroadcast.mutate(
+              {
+                body: body.trim(),
+                audience,
+                customPhone: audience === "CUSTOM_PHONE" ? customPhone.trim() : undefined,
               },
-            },
-          );
-        }}
-      >
-        {createBroadcast.isPending ? "Sending…" : "Send broadcast"}
-      </Button>
+              {
+                onSuccess: () => {
+                  setBody("");
+                  setCustomPhone("");
+                },
+              },
+            );
+          }}
+        >
+          {createBroadcast.isPending ? "Sending…" : "Send broadcast"}
+        </Button>
+      </div>
 
       <div className="dashboard-section-title" style={{ marginTop: 28 }}>
         <div>
@@ -69,10 +124,21 @@ export function BroadcastComposer() {
               <div className="studio-draft-copy">
                 <label>{broadcast.body}</label>
                 <small>
-                  Sent to {broadcast.sentCount} learner{broadcast.sentCount === 1 ? "" : "s"} ·{" "}
+                  {AUDIENCE_LABEL[broadcast.audience]}
+                  {broadcast.customPhone ? ` (${broadcast.customPhone})` : ""} · Sent to{" "}
+                  {broadcast.sentCount} recipient{broadcast.sentCount === 1 ? "" : "s"} ·{" "}
                   {new Date(broadcast.createdAt).toLocaleString()}
                 </small>
               </div>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  reuse(broadcast);
+                }}
+              >
+                Reuse
+              </Button>
             </div>
           ))}
         </div>

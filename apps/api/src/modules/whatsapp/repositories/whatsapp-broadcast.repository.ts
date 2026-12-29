@@ -3,20 +3,34 @@ import { Injectable } from "@nestjs/common";
 
 import { PrismaService } from "../../../prisma/prisma.service.js";
 
+export interface CreateBroadcastData {
+  createdById: string;
+  body: string;
+  courseId?: string;
+  audience: string;
+  customPhone?: string;
+}
+
 @Injectable()
 export class WhatsAppBroadcastRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  create(createdById: string, body: string, courseId?: string): Promise<WhatsAppBroadcast> {
+  create(data: CreateBroadcastData): Promise<WhatsAppBroadcast> {
     return this.prisma.whatsAppBroadcast.create({
-      data: { createdById, body, courseId, status: "draft" },
+      data: { ...data, status: "draft" },
     });
   }
 
-  /// Phones opted in to proactive WhatsApp sends — the broadcast audience.
-  listOptedInPhones(): Promise<{ phone: string | null }[]> {
+  /// Phones opted in to proactive WhatsApp sends, optionally narrowed to one
+  /// role — the broadcast audience for ALL/INSTRUCTORS/LEARNERS. Not used
+  /// for CUSTOM_PHONE, which sends to one admin-specified number directly.
+  listOptedInPhones(role?: "INSTRUCTOR" | "LEARNER"): Promise<{ phone: string | null }[]> {
     return this.prisma.user.findMany({
-      where: { phone: { not: null }, whatsappOptedInAt: { not: null } },
+      where: {
+        phone: { not: null },
+        whatsappOptedInAt: { not: null },
+        roles: role ? { some: { role } } : undefined,
+      },
       select: { phone: true },
     });
   }

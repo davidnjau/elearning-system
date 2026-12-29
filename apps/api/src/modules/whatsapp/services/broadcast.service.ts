@@ -1,6 +1,7 @@
-import type { WhatsAppBroadcast } from "@centop/contracts";
+import type { WhatsAppBroadcast, WhatsAppBroadcastAudience } from "@centop/contracts";
 import { Injectable } from "@nestjs/common";
 
+import { normalizePhone } from "../domain/phone.js";
 import { WhatsAppBroadcastRepository } from "../repositories/whatsapp-broadcast.repository.js";
 
 import { WhatsAppSendService } from "./whatsapp-send.service.js";
@@ -12,15 +13,46 @@ export class BroadcastService {
     private readonly sendService: WhatsAppSendService,
   ) {}
 
-  async create(createdById: string, body: string, courseId?: string): Promise<WhatsAppBroadcast> {
-    const broadcast = await this.broadcastRepository.create(createdById, body, courseId);
-    const recipients = await this.broadcastRepository.listOptedInPhones();
+  async create(
+    createdById: string,
+    body: string,
+    audience: WhatsAppBroadcastAudience,
+    courseId?: string,
+    customPhone?: string,
+  ): Promise<WhatsAppBroadcast> {
+    const normalizedCustomPhone: string | undefined =
+      audience === "CUSTOM_PHONE" && customPhone
+        ? (normalizePhone(customPhone) ?? undefined)
+        : undefined;
+    const broadcast = await this.broadcastRepository.create({
+      createdById,
+      body,
+      courseId,
+      audience,
+      customPhone: normalizedCustomPhone,
+    });
+
+    const phones =
+      audience === "CUSTOM_PHONE"
+        ? normalizedCustomPhone
+          ? [normalizedCustomPhone]
+          : []
+        : (
+            await this.broadcastRepository.listOptedInPhones(
+              audience === "INSTRUCTORS"
+                ? "INSTRUCTOR"
+                : audience === "LEARNERS"
+                  ? "LEARNER"
+                  : undefined,
+            )
+          )
+            .map((recipient) => recipient.phone)
+            .filter((phone): phone is string => Boolean(phone));
 
     let sentCount = 0;
-    for (const recipient of recipients) {
-      if (!recipient.phone) continue;
+    for (const phone of phones) {
       await this.sendService.enqueue({
-        chatPhone: `${recipient.phone}@c.us`,
+        chatPhone: `${phone}@c.us`,
         module: "broadcast",
         kind: "offer",
         payload: { type: "text", text: body },
@@ -41,6 +73,8 @@ export class BroadcastService {
     id: string;
     body: string;
     courseId: string | null;
+    audience: string;
+    customPhone: string | null;
     status: string;
     sentCount: number;
     createdAt: Date;
@@ -49,6 +83,8 @@ export class BroadcastService {
       id: row.id,
       body: row.body,
       courseId: row.courseId,
+      audience: row.audience as WhatsAppBroadcastAudience,
+      customPhone: row.customPhone,
       status: row.status,
       sentCount: row.sentCount,
       createdAt: row.createdAt.toISOString(),

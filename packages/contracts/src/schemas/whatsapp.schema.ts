@@ -7,16 +7,33 @@ export const CreateLinkTokenResponseSchema = z.object({
 });
 export type CreateLinkTokenResponse = z.infer<typeof CreateLinkTokenResponseSchema>;
 
-export const CreateBroadcastRequestSchema = z.object({
-  body: z.string().min(1).max(1000),
-  courseId: z.string().optional(),
-});
+export const WhatsAppBroadcastAudienceSchema = z.enum([
+  "ALL",
+  "INSTRUCTORS",
+  "LEARNERS",
+  "CUSTOM_PHONE",
+]);
+export type WhatsAppBroadcastAudience = z.infer<typeof WhatsAppBroadcastAudienceSchema>;
+
+export const CreateBroadcastRequestSchema = z
+  .object({
+    body: z.string().min(1).max(1000),
+    courseId: z.string().optional(),
+    audience: WhatsAppBroadcastAudienceSchema.default("ALL"),
+    customPhone: z.string().optional(),
+  })
+  .refine((data) => data.audience !== "CUSTOM_PHONE" || Boolean(data.customPhone), {
+    error: "Enter a phone number to send to.",
+    path: ["customPhone"],
+  });
 export type CreateBroadcastRequest = z.infer<typeof CreateBroadcastRequestSchema>;
 
 export const WhatsAppBroadcastSchema = z.object({
   id: z.string(),
   body: z.string(),
   courseId: z.string().nullable(),
+  audience: WhatsAppBroadcastAudienceSchema,
+  customPhone: z.string().nullable(),
   status: z.string(),
   sentCount: z.number().int(),
   createdAt: z.iso.datetime(),

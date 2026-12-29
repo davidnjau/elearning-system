@@ -29,6 +29,12 @@ export class AdminBroadcastController {
     @Body() body: CreateBroadcastRequestDto,
     @CurrentUser() admin: UserWithRoles,
   ): Promise<WhatsAppBroadcastDto> {
-    return this.broadcastService.create(admin.id, body.body, body.courseId);
+    return this.broadcastService.create(
+      admin.id,
+      body.body,
+      body.audience,
+      body.courseId,
+      body.customPhone,
+    );
   }
 }
