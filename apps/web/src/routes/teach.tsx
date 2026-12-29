@@ -63,6 +63,7 @@ function emptyCourseForm(): CourseFormValues {
     priceKsh: 0,
     certificateMode: "AUTO",
     certificateMinScorePct: null,
+    thumbnailUrl: null,
   };
 }
 
@@ -162,6 +163,7 @@ function StudioEditor({ instructorName }: { instructorName: string }) {
       priceKsh: draft.priceKsh,
       certificateMode: draft.certificateMode,
       certificateMinScorePct: draft.certificateMinScorePct,
+      thumbnailUrl: draft.thumbnailUrl,
     });
     setModules(fromStudioCourse(draft));
   }

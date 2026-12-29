@@ -30,8 +30,8 @@ export class AccountLinkService {
   /// (see ConversationService), which proves the second half: "this phone
   /// sent that code."
   async createLinkToken(userId: string): Promise<LinkTokenResult> {
-    const number = await this.linkNumberRepository.get();
-    if (!number) {
+    const linkNumber = await this.linkNumberRepository.get();
+    if (!linkNumber) {
       throw new BadRequestException(
         "WhatsApp isn't set up yet — ask an admin to add the number at /link-whatsapp first.",
       );
@@ -44,7 +44,7 @@ export class AccountLinkService {
     const prefilledText = encodeURIComponent(token);
     return {
       token,
-      waMeUrl: `https://wa.me/${number}?text=${prefilledText}`,
+      waMeUrl: `https://wa.me/${linkNumber.number}?text=${prefilledText}`,
       expiresAt,
     };
   }

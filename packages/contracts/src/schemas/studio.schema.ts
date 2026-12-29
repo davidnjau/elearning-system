@@ -59,6 +59,7 @@ export const StudioCourseInputSchema = z.object({
   priceKsh: z.number().int().min(0),
   certificateMode: CertificateModeSchema.default("AUTO"),
   certificateMinScorePct: z.number().int().min(1).max(100).nullable().optional(),
+  thumbnailUrl: z.string().nullable().optional(),
 });
 
 export type StudioCourseInput = z.infer<typeof StudioCourseInputSchema>;
@@ -94,6 +95,7 @@ export const StudioCourseSchema = z.object({
   totalDurationMinutes: z.number().int(),
   certificateMode: CertificateModeSchema,
   certificateMinScorePct: z.number().int().nullable(),
+  thumbnailUrl: z.string().nullable(),
 });
 
 export type StudioCourse = z.infer<typeof StudioCourseSchema>;

@@ -135,6 +135,7 @@ export class StudioCourseRepository {
       priceMinor: number;
       certificateMode: CertificateMode;
       certificateMinScorePct: number | null;
+      thumbnailUrl?: string | null;
     },
     modules: StudioModule[],
   ): Promise<StudioCourseRecord> {
@@ -155,6 +156,7 @@ export class StudioCourseRepository {
           status: "DRAFT",
           certificateMode: input.certificateMode,
           certificateMinScorePct: input.certificateMinScorePct,
+          thumbnailUrl: input.thumbnailUrl,
           versions: { create: { version: 1 } },
         },
         include: { versions: true },
@@ -181,6 +183,7 @@ export class StudioCourseRepository {
       priceMinor: number;
       certificateMode: CertificateMode;
       certificateMinScorePct: number | null;
+      thumbnailUrl?: string | null;
     },
   ): Promise<void> {
     await this.prisma.course.update({
@@ -193,6 +196,7 @@ export class StudioCourseRepository {
         isFree: input.priceMinor === 0,
         certificateMode: input.certificateMode,
         certificateMinScorePct: input.certificateMinScorePct,
+        thumbnailUrl: input.thumbnailUrl,
       },
     });
   }

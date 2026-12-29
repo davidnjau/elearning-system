@@ -1,5 +1,7 @@
 import type { CertificateMode, CourseFormat } from "@centop/contracts";
 
+import { ImageUploadField } from "../../uploads/components/image-upload-field.js";
+
 import { NumericInput } from "./numeric-input.js";
 
 export interface CourseFormValues {
@@ -9,6 +11,7 @@ export interface CourseFormValues {
   priceKsh: number;
   certificateMode: CertificateMode;
   certificateMinScorePct: number | null;
+  thumbnailUrl: string | null;
 }
 
 const CATEGORIES = [
@@ -89,6 +92,13 @@ export function CourseForm({
             />
           </label>
         </div>
+        <ImageUploadField
+          label="Thumbnail"
+          value={values.thumbnailUrl}
+          onChange={(url) => {
+            onChange({ thumbnailUrl: url });
+          }}
+        />
       </section>
 
       <section className="builder-settings-card">

@@ -90,6 +90,7 @@ export class StudioService {
         priceMinor: input.priceKsh * 100,
         certificateMode: input.certificateMode,
         certificateMinScorePct: input.certificateMinScorePct ?? null,
+        thumbnailUrl: input.thumbnailUrl,
       },
       input.modules,
     );
@@ -101,8 +102,10 @@ export class StudioService {
     instructorUserId: string,
     modules: StudioModule[],
   ): Promise<StudioCourse> {
+    // Published courses are editable directly (no separate draft/republish
+    // step) — versions[0] is always the current version, published or not,
+    // since nothing creates a second version row yet.
     const course = await this.findOwned(courseId, instructorUserId);
-    this.assertDraft(course);
     assertValidCurriculum(course.certificateMinScorePct, modules);
 
     const versionId = course.versions[0]?.id;
@@ -119,8 +122,7 @@ export class StudioService {
     instructorUserId: string,
     input: StudioCourseInput,
   ): Promise<StudioCourse> {
-    const course = await this.findOwned(courseId, instructorUserId);
-    this.assertDraft(course);
+    await this.findOwned(courseId, instructorUserId);
     if (input.title.trim().length === 0) {
       throw new BadRequestException("Title is required");
     }
@@ -132,6 +134,7 @@ export class StudioService {
       priceMinor: input.priceKsh * 100,
       certificateMode: input.certificateMode,
       certificateMinScorePct: input.certificateMinScorePct ?? null,
+      thumbnailUrl: input.thumbnailUrl,
     });
     const updated = await this.findOwned(courseId, instructorUserId);
     return this.toStudioCourse(updated);
@@ -158,7 +161,6 @@ export class StudioService {
     lesson: StudioLessonPatch,
   ): Promise<StudioCourse> {
     const course = await this.findOwned(courseId, instructorUserId);
-    this.assertDraft(course);
     this.assertLessonBelongsToCourse(course, lessonId);
 
     await this.studioCourseRepository.updateLesson(lessonId, lesson);
@@ -173,7 +175,6 @@ export class StudioService {
     courseModule: StudioModulePatch,
   ): Promise<StudioCourse> {
     const course = await this.findOwned(courseId, instructorUserId);
-    this.assertDraft(course);
     this.assertModuleBelongsToCourse(course, moduleId);
 
     await this.studioCourseRepository.updateModule(moduleId, courseModule);
@@ -267,6 +268,7 @@ export class StudioService {
       status: course.status,
       certificateMode: course.certificateMode,
       certificateMinScorePct: course.certificateMinScorePct,
+      thumbnailUrl: course.thumbnailUrl,
       modules: modules.map((courseModule) => ({
         id: courseModule.id,
         title: courseModule.title,
