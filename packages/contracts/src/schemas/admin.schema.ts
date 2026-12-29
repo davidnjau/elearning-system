@@ -285,3 +285,43 @@ export const UpdateCourseFeaturedRequestSchema = z.object({
   isFeatured: z.boolean(),
 });
 export type UpdateCourseFeaturedRequest = z.infer<typeof UpdateCourseFeaturedRequestSchema>;
+
+// ---------------------------------------------------------------------------
+// Finances — estimated from course list price x enrollment count, since no
+// real Order/Payment model exists yet. Always flagged isEstimate: true so
+// nothing downstream mistakes this for reconciled transaction data.
+// ---------------------------------------------------------------------------
+
+export const AdminDisbursementSchema = z.object({
+  instructorUserId: z.string(),
+  instructorName: z.string(),
+  amountMinor: z.number().int(),
+});
+export type AdminDisbursement = z.infer<typeof AdminDisbursementSchema>;
+
+export const AdminTopCourseSchema = z.object({
+  courseId: z.string(),
+  title: z.string(),
+  revenueMinor: z.number().int(),
+  enrollmentCount: z.number().int(),
+});
+export type AdminTopCourse = z.infer<typeof AdminTopCourseSchema>;
+
+export const AdminTopLearnerSchema = z.object({
+  userId: z.string(),
+  name: z.string(),
+  enrollmentCount: z.number().int(),
+  totalSpentMinor: z.number().int(),
+});
+export type AdminTopLearner = z.infer<typeof AdminTopLearnerSchema>;
+
+export const AdminFinanceSummarySchema = z.object({
+  currency: z.string(),
+  grossIncomeMinor: z.number().int(),
+  netIncomeMinor: z.number().int(),
+  disbursements: z.array(AdminDisbursementSchema),
+  topCourse: AdminTopCourseSchema.nullable(),
+  topLearner: AdminTopLearnerSchema.nullable(),
+  isEstimate: z.literal(true),
+});
+export type AdminFinanceSummary = z.infer<typeof AdminFinanceSummarySchema>;

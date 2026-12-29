@@ -1,5 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { BookOpen, Building2, GraduationCap, MessageCircle, QrCode, Users } from "lucide-react";
+import {
+  BookOpen,
+  Building2,
+  GraduationCap,
+  MessageCircle,
+  QrCode,
+  Users,
+  Wallet,
+} from "lucide-react";
 
 import { AppPageFrame } from "../../components/app-page-frame.js";
 import { AdminOnlyFallback, requireSignedIn } from "../../features/admin/admin-gate.js";
@@ -40,6 +48,12 @@ const SECTIONS = [
     icon: QrCode,
     title: "Link WhatsApp",
     copy: "Set the dedicated number and scan the QR to connect it.",
+  },
+  {
+    to: "/admin/finances" as const,
+    icon: Wallet,
+    title: "Finances",
+    copy: "Estimated income, disbursements, top course and top learner.",
   },
 ];
 

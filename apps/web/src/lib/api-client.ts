@@ -2,6 +2,7 @@ import type {
   AcceptInviteRequest,
   AdminCourseListQuery,
   AdminCourseSummary,
+  AdminFinanceSummary,
   AdminInstructorDetail,
   AdminInstructorListQuery,
   AdminInstructorSummary,
@@ -984,6 +985,16 @@ export const updateAdminCourseStatus = createServerFn({ method: "POST" })
     }
     return (await response.json()) as AdminCourseSummary;
   });
+
+export const fetchAdminFinanceSummary = createServerFn({ method: "GET" }).handler(
+  async (): Promise<AdminFinanceSummary> => {
+    const response = await fetch(apiUrl("/admin/finances"), { headers: authHeader() });
+    if (!response.ok) {
+      throw new Error(`Fetching finance summary failed with status ${String(response.status)}`);
+    }
+    return (await response.json()) as AdminFinanceSummary;
+  },
+);
 
 export const updateAdminCourseFeatured = createServerFn({ method: "POST" })
   .validator((input: { id: string; isFeatured: boolean }) => input)
