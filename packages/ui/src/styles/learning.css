@@ -1523,6 +1523,16 @@
   border: 1px solid var(--border);
   margin-bottom: 4px;
 }
+.image-upload-preview-logo {
+  width: 96px;
+  height: 96px;
+  object-fit: contain;
+  background: var(--muted);
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  padding: 10px;
+  margin-bottom: 4px;
+}
 .admin-status-toggle {
   border: none;
   font: inherit;
@@ -1741,6 +1751,69 @@
 }
 .admin-table tbody tr:last-child {
   border-bottom: none;
+}
+.admin-table th:not(:last-child),
+.admin-table td:not(:last-child) {
+  border-right: 1px solid var(--border);
+}
+
+.admin-shell {
+  display: flex;
+  align-items: flex-start;
+  gap: 32px;
+}
+.admin-shell-sidebar {
+  flex-shrink: 0;
+  width: 212px;
+  position: sticky;
+  top: 24px;
+}
+.admin-shell-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.admin-shell-nav a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: var(--radius);
+  font-size: 13px;
+  font-weight: 620;
+  color: var(--foreground);
+}
+.admin-shell-nav a:hover {
+  background: var(--muted);
+}
+.admin-shell-nav a.is-active {
+  background: var(--sage);
+  color: var(--primary);
+}
+.admin-shell-nav a svg {
+  flex-shrink: 0;
+  color: var(--muted-foreground);
+}
+.admin-shell-nav a.is-active svg {
+  color: var(--primary);
+}
+.admin-shell-content {
+  flex: 1;
+  min-width: 0;
+}
+@media (max-width: 900px) {
+  .admin-shell {
+    flex-direction: column;
+    gap: 20px;
+  }
+  .admin-shell-sidebar {
+    width: 100%;
+    position: static;
+  }
+  .admin-shell-nav {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
 }
 
 .admin-invite-terms {

@@ -56,6 +56,12 @@ export const AdminDashboardInstructorRowSchema = z.object({
   frequency: PayoutFrequencySchema.nullable(),
   courseCount: z.number().int(),
   enrollmentCount: z.number().int(),
+  /// Gross revenue their courses generated (list price × enrollments) —
+  /// not what they're paid, see estimatedPayoutKsh for their actual share.
+  estimatedEarnedKsh: z.number().int(),
+  /// Their commission share of estimatedEarnedKsh, under the current
+  /// agreement — null when there's no active agreement to compute from.
+  estimatedPayoutKsh: z.number().int().nullable(),
 });
 
 export type AdminDashboardInstructorRow = z.infer<typeof AdminDashboardInstructorRowSchema>;

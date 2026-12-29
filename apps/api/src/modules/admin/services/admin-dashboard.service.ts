@@ -135,15 +135,23 @@ export class AdminDashboardService {
         };
       });
 
-    const instructorTableRows = instructorRows.map((instructor) => ({
-      userId: instructor.userId,
-      name: instructor.name,
-      affiliationLabel: affiliationLabel(instructor),
-      commissionBps: instructor.commissionBps,
-      frequency: instructor.frequency,
-      courseCount: courseCountByInstructor.get(instructor.userId) ?? 0,
-      enrollmentCount: enrollmentCountByInstructor.get(instructor.userId) ?? 0,
-    }));
+    const instructorTableRows = instructorRows.map((instructor) => {
+      const earnedMinor = revenueMinorByInstructor.get(instructor.userId) ?? 0;
+      return {
+        userId: instructor.userId,
+        name: instructor.name,
+        affiliationLabel: affiliationLabel(instructor),
+        commissionBps: instructor.commissionBps,
+        frequency: instructor.frequency,
+        courseCount: courseCountByInstructor.get(instructor.userId) ?? 0,
+        enrollmentCount: enrollmentCountByInstructor.get(instructor.userId) ?? 0,
+        estimatedEarnedKsh: Math.round(earnedMinor / 100),
+        estimatedPayoutKsh:
+          instructor.commissionBps == null
+            ? null
+            : Math.round((earnedMinor * instructor.commissionBps) / 1000000),
+      };
+    });
 
     const courseTableRows = courseRows.map(
       (course): AdminDashboardResponse["courseRows"][number] => {

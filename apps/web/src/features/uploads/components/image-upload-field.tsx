@@ -2,6 +2,14 @@ import { useId } from "react";
 
 import { useImageUpload } from "../hooks/use-image-upload.js";
 
+const PREVIEW_CLASS = {
+  circle: "image-upload-preview-circle",
+  square: "image-upload-preview",
+  // Logos are often non-square with transparent padding — unlike thumbnails,
+  // they must never be cropped or stretched to fill a fixed box.
+  logo: "image-upload-preview-logo",
+} as const;
+
 export function ImageUploadField({
   label,
   value,
@@ -11,7 +19,7 @@ export function ImageUploadField({
   label: string;
   value: string | null;
   onChange: (url: string) => void;
-  shape?: "circle" | "square";
+  shape?: "circle" | "square" | "logo";
 }) {
   const inputId = useId();
   const upload = useImageUpload();
@@ -19,13 +27,7 @@ export function ImageUploadField({
   return (
     <div className="builder-field">
       <label htmlFor={inputId}>{label}</label>
-      {value && (
-        <img
-          src={value}
-          alt={`${label} preview`}
-          className={shape === "circle" ? "image-upload-preview-circle" : "image-upload-preview"}
-        />
-      )}
+      {value && <img src={value} alt={`${label} preview`} className={PREVIEW_CLASS[shape]} />}
       <input
         id={inputId}
         type="file"

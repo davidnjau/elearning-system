@@ -171,6 +171,8 @@ export function AdminDashboardOverview({ dashboard }: { dashboard: AdminDashboar
                 <th>Paid</th>
                 <th>Courses</th>
                 <th>Enrolments</th>
+                <th>Earned (est.)</th>
+                <th>To disburse (est.)</th>
               </tr>
             </thead>
             <tbody>
@@ -190,6 +192,10 @@ export function AdminDashboardOverview({ dashboard }: { dashboard: AdminDashboar
                   </td>
                   <td>{row.courseCount}</td>
                   <td>{row.enrollmentCount}</td>
+                  <td>{formatKsh(row.estimatedEarnedKsh)}</td>
+                  <td>
+                    {row.estimatedPayoutKsh === null ? "—" : formatKsh(row.estimatedPayoutKsh)}
+                  </td>
                 </tr>
               ))}
             </tbody>
