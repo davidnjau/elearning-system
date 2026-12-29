@@ -1,0 +1,3 @@
+centop.centafrique.com {
+	reverse_proxy web:3000
+}

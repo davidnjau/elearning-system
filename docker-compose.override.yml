@@ -1,0 +1,45 @@
+# Auto-loaded by plain `docker compose` commands (no -f flags) alongside
+# docker-compose.yml — restores the host-port publishing that local dev
+# relies on (direct curl/psql/redis-cli access, Meilisearch/SeaweedFS/
+# ClamAV/Mailpit UIs). Not loaded in production, which uses
+# docker-compose.prod.yml instead via explicit -f flags — see that file
+# for why these services must NOT be reachable from the public internet.
+services:
+  postgres:
+    ports:
+      # Host port shifted — 5432-5434 are already taken by unrelated
+      # containers on dev machines that run several Postgres-backed projects.
+      - "5435:5432"
+
+  redis:
+    ports:
+      # Host port shifted — 6379 is already taken by an unrelated container.
+      - "6380:6379"
+
+  meilisearch:
+    ports:
+      - "7700:7700"
+
+  seaweedfs:
+    ports:
+      - "8333:8333" # S3 gateway
+      - "9333:9333" # master
+
+  clamav:
+    ports:
+      - "3310:3310"
+
+  mailpit:
+    ports:
+      # Host ports shifted by one to avoid clashing with an unrelated
+      # mailhog container some dev machines already run on 8025/1025.
+      - "8026:8025"
+      - "1026:1025"
+
+  api:
+    ports:
+      - "3001:3001"
+
+  web:
+    ports:
+      - "3000:3000"

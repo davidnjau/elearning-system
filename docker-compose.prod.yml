@@ -1,0 +1,22 @@
+# Applied via explicit -f alongside docker-compose.yml for a public deploy:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+# Adds the public-facing reverse proxy/TLS terminator. Combined with
+# docker-compose.yml publishing no ports itself, this is the only service
+# reachable from outside the host.
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      - web
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:

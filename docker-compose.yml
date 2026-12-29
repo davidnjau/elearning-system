@@ -5,10 +5,6 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-centop}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-centop}
       POSTGRES_DB: ${POSTGRES_DB:-centop}
-    ports:
-      # Host port shifted — 5432-5434 are already taken by unrelated
-      # containers on dev machines that run several Postgres-backed projects.
-      - "5435:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -19,9 +15,6 @@ services:
 
   redis:
     image: redis:7.4-alpine
-    ports:
-      # Host port shifted — 6379 is already taken by an unrelated container.
-      - "6380:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -33,8 +26,6 @@ services:
     environment:
       MEILI_MASTER_KEY: ${MEILI_KEY:-masterKey}
       MEILI_NO_ANALYTICS: "true"
-    ports:
-      - "7700:7700"
 
   # Self-hosted S3-compatible object storage (spec Part B) — single-container
   # dev mode per B1 ("a single-container SeaweedFS (`weed server -s3`) in
@@ -44,9 +35,6 @@ services:
   seaweedfs:
     image: chrislusf/seaweedfs
     command: server -s3 -dir=/data -master.volumeSizeLimitMB=512
-    ports:
-      - "8333:8333" # S3 gateway
-      - "9333:9333" # master
     volumes:
       - seaweedfs-data:/data
 
@@ -57,18 +45,11 @@ services:
   clamav:
     image: clamav/clamav:1.4
     platform: linux/amd64
-    ports:
-      - "3310:3310"
     volumes:
       - clamav-data:/var/lib/clamav
 
   mailpit:
     image: axllent/mailpit
-    ports:
-      # Host ports shifted by one to avoid clashing with an unrelated
-      # mailhog container some dev machines already run on 8025/1025.
-      - "8026:8025"
-      - "1026:1025"
 
   # Self-hosted WhatsApp gateway (unofficial WhatsApp Web protocol) — the
   # worker links a real phone number by scanning a QR WAHA exposes once its
@@ -99,8 +80,6 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER:-centop}:${POSTGRES_PASSWORD:-centop}@postgres:5432/${POSTGRES_DB:-centop}
       REDIS_URL: redis://redis:6379
       WAHA_URL: http://waha:3000
-    ports:
-      - "3001:3001"
 
   worker:
     build:
@@ -128,8 +107,6 @@ services:
     env_file: .env
     environment:
       API_URL: http://api:3001
-    ports:
-      - "3000:3000"
 
 volumes:
   pgdata:
