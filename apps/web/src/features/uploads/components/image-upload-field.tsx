@@ -22,7 +22,7 @@ export function ImageUploadField({
       {value && (
         <img
           src={value}
-          alt=""
+          alt={`${label} preview`}
           className={shape === "circle" ? "image-upload-preview-circle" : "image-upload-preview"}
         />
       )}

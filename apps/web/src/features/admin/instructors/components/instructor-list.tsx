@@ -37,7 +37,11 @@ function InstructorRow({ instructor }: { instructor: AdminInstructorSummary }) {
   return (
     <div className="dashboard-goal admin-instructor-row">
       {instructor.avatarUrl ? (
-        <img src={instructor.avatarUrl} alt="" className="image-upload-preview-circle" />
+        <img
+          src={instructor.avatarUrl}
+          alt={instructor.name}
+          className="image-upload-preview-circle"
+        />
       ) : (
         <InitialsAvatar name={instructor.name} />
       )}

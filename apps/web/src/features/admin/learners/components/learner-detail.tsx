@@ -85,7 +85,7 @@ function EditDetailsDialog({
                   id: learner.id,
                   name: name.trim(),
                   email: email.trim() || undefined,
-                  phone: phone.trim() || undefined,
+                  phone: phone.trim() === "" ? null : phone.trim(),
                 },
                 {
                   onSuccess: () => {

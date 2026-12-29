@@ -21,9 +21,14 @@ export function BroadcastComposer() {
   const canSend =
     body.trim().length > 0 && (audience !== "CUSTOM_PHONE" || customPhone.trim().length > 0);
 
-  function reuse(previous: { body: string; audience: WhatsAppBroadcastAudience }) {
+  function reuse(previous: {
+    body: string;
+    audience: WhatsAppBroadcastAudience;
+    customPhone: string | null;
+  }) {
     setBody(previous.body);
     setAudience(previous.audience);
+    setCustomPhone(previous.customPhone ?? "");
   }
 
   return (

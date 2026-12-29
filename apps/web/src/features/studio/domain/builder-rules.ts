@@ -1,3 +1,4 @@
+import { randomId } from "../../../lib/random-id.js";
 import type { BuilderGate, BuilderLesson, BuilderModule, BuilderQuiz } from "../builder-state.js";
 import { createDefaultLesson, createDefaultQuiz } from "../builder-state.js";
 
@@ -93,7 +94,7 @@ function cloneLesson(lesson: BuilderLesson): BuilderLesson {
   return {
     ...createDefaultLesson(),
     ...lesson,
-    id: crypto.randomUUID(),
+    id: randomId(),
     title: `${lesson.title} copy`,
     quiz: cloneQuiz(lesson.quiz),
     gates: lesson.gates.map((gate) => ({ ...gate, id: undefined })),
@@ -122,7 +123,7 @@ export function duplicateModule(modules: BuilderModule[], moduleId: string): Bui
   if (!module) return modules;
   const copy: BuilderModule = {
     ...module,
-    id: crypto.randomUUID(),
+    id: randomId(),
     title: `${module.title} copy`,
     gates: module.gates.map((gate) => ({ ...gate, id: undefined })),
     lessons: module.lessons.map((lesson) => ({ ...cloneLesson(lesson), title: lesson.title })),

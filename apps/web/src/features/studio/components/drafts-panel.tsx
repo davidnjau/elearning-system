@@ -13,6 +13,10 @@ function formatPrice(priceKsh: number): string {
   return priceKsh === 0 ? "Free" : `KSh ${priceKsh.toLocaleString("en-KE")}`;
 }
 
+function pluralize(count: number, noun: string): string {
+  return `${String(count)} ${noun}${count === 1 ? "" : "s"}`;
+}
+
 function DraftCard({
   draft,
   onEdit,
@@ -40,7 +44,8 @@ function DraftCard({
           {formatPrice(draft.priceKsh)}
         </small>
         <span className="dashboard-goal-due">
-          {draft.modules.length} modules · {draft.totalLessonCount} lessons
+          {pluralize(draft.modules.length, "module")} ·{" "}
+          {pluralize(draft.totalLessonCount, "lesson")}
         </span>
       </div>
       <div className="studio-draft-actions">
@@ -81,7 +86,7 @@ function DraftCard({
   );
 }
 
-function PublishedCard({ course }: { course: StudioCourse }) {
+function PublishedCard({ course, onEdit }: { course: StudioCourse; onEdit: () => void }) {
   return (
     <div className="dashboard-goal">
       <CheckCircle2 size={18} />
@@ -92,8 +97,14 @@ function PublishedCard({ course }: { course: StudioCourse }) {
           {formatPrice(course.priceKsh)}
         </small>
         <span className="dashboard-goal-due">
-          {course.modules.length} modules · {course.totalLessonCount} lessons · Published
+          {pluralize(course.modules.length, "module")} ·{" "}
+          {pluralize(course.totalLessonCount, "lesson")} · Published
         </span>
+      </div>
+      <div className="studio-draft-actions">
+        <Button variant="ghost" size="sm" onClick={onEdit}>
+          Edit
+        </Button>
       </div>
     </div>
   );
@@ -151,7 +162,13 @@ export function DraftsPanel({
           <h2>{published.length} published.</h2>
           <div className="dashboard-goal-list">
             {published.map((course) => (
-              <PublishedCard key={course.id} course={course} />
+              <PublishedCard
+                key={course.id}
+                course={course}
+                onEdit={() => {
+                  onEdit(course.id);
+                }}
+              />
             ))}
           </div>
         </>

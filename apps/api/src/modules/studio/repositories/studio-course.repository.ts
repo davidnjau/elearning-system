@@ -131,6 +131,7 @@ export class StudioCourseRepository {
     categoryId: string,
     input: {
       title: string;
+      description: string;
       format: "SELF_PACED" | "LIVE" | "HYBRID";
       priceMinor: number;
       certificateMode: CertificateMode;
@@ -146,7 +147,7 @@ export class StudioCourseRepository {
         data: {
           slug,
           title: input.title,
-          description: "",
+          description: input.description,
           categoryId,
           instructorUserId,
           level: "INTRODUCTORY",
@@ -179,6 +180,7 @@ export class StudioCourseRepository {
     categoryId: string,
     input: {
       title: string;
+      description: string;
       format: "SELF_PACED" | "LIVE" | "HYBRID";
       priceMinor: number;
       certificateMode: CertificateMode;
@@ -190,6 +192,7 @@ export class StudioCourseRepository {
       where: { id: courseId },
       data: {
         title: input.title,
+        description: input.description,
         categoryId,
         format: input.format,
         priceMinor: input.priceMinor,

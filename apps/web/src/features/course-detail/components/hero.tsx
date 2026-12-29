@@ -33,7 +33,7 @@ export function CourseDetailHero({ course }: { course: CourseDetail }) {
           <h1>{course.title}</h1>
           <p>{course.subtitle}</p>
           <div className="detail-hero-meta">
-            {course.ratingCount > 0 && (
+            {course.ratingCount > 0 && course.enrollmentCount > 0 && (
               <>
                 <span>
                   <Star size={15} fill="currentColor" /> {course.ratingAvg.toFixed(1)}

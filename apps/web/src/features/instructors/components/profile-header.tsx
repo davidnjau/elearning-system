@@ -4,7 +4,11 @@ import { FeatureHeading, InitialsAvatar } from "@centop/ui";
 export function InstructorProfileHeader({ instructor }: { instructor: InstructorProfile }) {
   return (
     <div className="instructor-profile">
-      <InitialsAvatar name={instructor.name} />
+      {instructor.avatarUrl ? (
+        <img src={instructor.avatarUrl} alt={instructor.name} className="instructor-avatar-photo" />
+      ) : (
+        <InitialsAvatar name={instructor.name} />
+      )}
       <div>
         <FeatureHeading title={instructor.name} copy={instructor.headline ?? ""} />
         {instructor.bio && <p className="feature-note">{instructor.bio}</p>}

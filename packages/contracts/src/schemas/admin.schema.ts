@@ -187,7 +187,8 @@ export type AdminInstructorDetail = z.infer<typeof AdminInstructorDetailSchema>;
 export const UpdateUserDetailsRequestSchema = z.object({
   name: z.string().min(1).optional(),
   email: z.email().optional(),
-  phone: z.string().min(7).max(20).optional(),
+  // undefined = leave untouched, null = clear, string = set.
+  phone: z.string().min(7).max(20).nullable().optional(),
   avatarUrl: z.string().optional(),
 });
 export type UpdateUserDetailsRequest = z.infer<typeof UpdateUserDetailsRequestSchema>;

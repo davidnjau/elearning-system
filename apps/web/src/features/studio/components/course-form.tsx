@@ -6,6 +6,7 @@ import { NumericInput } from "./numeric-input.js";
 
 export interface CourseFormValues {
   title: string;
+  description: string;
   categorySlug: string;
   format: CourseFormat;
   priceKsh: number;
@@ -50,6 +51,17 @@ export function CourseForm({
       <section className="builder-settings-card">
         <h3>Course details</h3>
         <p className="feature-note">Set how learners find and access this course.</p>
+        <label className="builder-field">
+          Description
+          <textarea
+            rows={4}
+            value={values.description}
+            placeholder="What will learners get out of this course?"
+            onChange={(event) => {
+              onChange({ description: event.target.value });
+            }}
+          />
+        </label>
         <div className="builder-course-meta">
           <label className="builder-field">
             Category

@@ -53,6 +53,7 @@ export type StudioModule = z.infer<typeof StudioModuleSchema>;
 
 export const StudioCourseInputSchema = z.object({
   title: z.string().min(1),
+  description: z.string().min(1),
   categorySlug: z.string().min(1),
   format: CourseFormatSchema,
   /// Whole-shilling amount typed by the instructor (not minor units) — 0 = free.
@@ -86,6 +87,7 @@ export type StudioSettingsRequest = z.infer<typeof StudioSettingsRequestSchema>;
 export const StudioCourseSchema = z.object({
   id: z.string(),
   title: z.string(),
+  description: z.string(),
   category: z.object({ slug: z.string(), name: z.string() }),
   format: CourseFormatSchema,
   priceKsh: z.number().int(),

@@ -58,6 +58,7 @@ export const Route = createFileRoute("/teach")({
 function emptyCourseForm(): CourseFormValues {
   return {
     title: "",
+    description: "",
     categorySlug: "agriculture",
     format: "SELF_PACED",
     priceKsh: 0,
@@ -104,7 +105,10 @@ function StudioEditor({ instructorName }: { instructorName: string }) {
   const [modules, setModules] = useState<BuilderModule[]>([createDefaultModule()]);
   const [previewOpen, setPreviewOpen] = useState(false);
 
-  const canSave = course.title.trim().length > 0 && isCurriculumSaveable(modules);
+  const canSave =
+    course.title.trim().length > 0 &&
+    course.description.trim().length > 0 &&
+    isCurriculumSaveable(modules);
   const isSaving = createDraft.isPending || updateDraft.isPending;
 
   // Autosave skips its first run after a programmatic state load (editing an
@@ -158,6 +162,7 @@ function StudioEditor({ instructorName }: { instructorName: string }) {
     setEditingId(draft.id);
     setCourse({
       title: draft.title,
+      description: draft.description,
       categorySlug: draft.category.slug,
       format: draft.format,
       priceKsh: draft.priceKsh,

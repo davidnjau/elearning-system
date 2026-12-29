@@ -6,7 +6,11 @@ import { ArrowRight } from "lucide-react";
 export function InstructorCard({ instructor }: { instructor: InstructorSummary }) {
   return (
     <article className="feature-item">
-      <InitialsAvatar name={instructor.name} />
+      {instructor.avatarUrl ? (
+        <img src={instructor.avatarUrl} alt={instructor.name} className="instructor-avatar-photo" />
+      ) : (
+        <InitialsAvatar name={instructor.name} />
+      )}
       <h2>{instructor.name}</h2>
       <p>{instructor.headline}</p>
       <div className="feature-actions">

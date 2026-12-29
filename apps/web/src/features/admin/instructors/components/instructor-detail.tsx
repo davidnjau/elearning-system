@@ -233,7 +233,7 @@ function EditDetailsDialog({
                   id: instructor.userId,
                   name: name.trim(),
                   email: email.trim() || undefined,
-                  phone: phone.trim() || undefined,
+                  phone: phone.trim() === "" ? null : phone.trim(),
                   avatarUrl: avatarUrl ?? undefined,
                 },
                 {
@@ -340,7 +340,11 @@ export function InstructorDetail({
     <div className="admin-panel admin-detail">
       <div className="admin-detail-header">
         {instructor.avatarUrl ? (
-          <img src={instructor.avatarUrl} alt="" className="image-upload-preview-circle" />
+          <img
+            src={instructor.avatarUrl}
+            alt={instructor.name}
+            className="image-upload-preview-circle"
+          />
         ) : (
           <InitialsAvatar name={instructor.name} />
         )}

@@ -71,7 +71,11 @@ export function PartnerInstructorRoster({ partner }: { partner: Partner }) {
           {roster.map((instructor) => (
             <div className="dashboard-goal admin-instructor-row" key={instructor.userId}>
               {instructor.avatarUrl ? (
-                <img src={instructor.avatarUrl} alt="" className="image-upload-preview-circle" />
+                <img
+                  src={instructor.avatarUrl}
+                  alt={instructor.name}
+                  className="image-upload-preview-circle"
+                />
               ) : (
                 <InitialsAvatar name={instructor.name} />
               )}

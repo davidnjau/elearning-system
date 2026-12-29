@@ -139,12 +139,14 @@ export class AdminInstructorsService {
 
   async updateDetails(
     userId: string,
-    input: { name?: string; email?: string; phone?: string; avatarUrl?: string },
+    input: { name?: string; email?: string; phone?: string | null; avatarUrl?: string },
   ): Promise<AdminInstructorSummary> {
     await this.requireProfile(userId);
 
-    let normalizedPhone: string | undefined;
-    if (input.phone) {
+    let normalizedPhone: string | null | undefined;
+    if (input.phone === null) {
+      normalizedPhone = null;
+    } else if (input.phone) {
       normalizedPhone = normalizePhone(input.phone) ?? undefined;
       if (!normalizedPhone) throw new BadRequestException("Enter a valid phone number.");
     }

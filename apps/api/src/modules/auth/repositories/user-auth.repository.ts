@@ -94,7 +94,7 @@ export class UserAuthRepository {
   /// is why it skips the WhatsApp code-proof step entirely.
   updateProfile(
     userId: string,
-    data: { name?: string; email?: string; phone?: string; avatarUrl?: string },
+    data: { name?: string; email?: string; phone?: string | null; avatarUrl?: string },
   ): Promise<UserWithRoles> {
     return this.prisma.user.update({
       where: { id: userId },

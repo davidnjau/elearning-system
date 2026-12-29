@@ -44,13 +44,15 @@ export class AdminLearnersService {
 
   async updateDetails(
     id: string,
-    input: { name?: string; email?: string; phone?: string },
+    input: { name?: string; email?: string; phone?: string | null },
   ): Promise<AdminLearnerSummary> {
     const existing = await this.adminLearnerRepository.findById(id);
     if (!existing) throw new NotFoundException("Learner not found");
 
-    let normalizedPhone: string | undefined;
-    if (input.phone) {
+    let normalizedPhone: string | null | undefined;
+    if (input.phone === null) {
+      normalizedPhone = null;
+    } else if (input.phone) {
       normalizedPhone = normalizePhone(input.phone) ?? undefined;
       if (!normalizedPhone) throw new BadRequestException("Enter a valid phone number.");
     }

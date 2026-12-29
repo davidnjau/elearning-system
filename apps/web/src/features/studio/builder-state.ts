@@ -6,6 +6,8 @@ import type {
   StudioModule,
 } from "@centop/contracts";
 
+import { randomId } from "../../lib/random-id.js";
+
 export type BuilderLessonType = "VIDEO" | "READING" | "ASSIGNMENT" | "QUIZ";
 export type BuilderQuiz = QuizInput;
 export type BuilderGate = GateInput;
@@ -44,7 +46,7 @@ export interface BuilderModule {
 /// apps/api's studio-course.repository.ts `writeModulesAndGates`).
 export function createDefaultLesson(): BuilderLesson {
   return {
-    id: crypto.randomUUID(),
+    id: randomId(),
     title: "",
     type: "VIDEO",
     durationMinutes: 10,
@@ -58,7 +60,7 @@ export function createDefaultLesson(): BuilderLesson {
 
 export function createDefaultModule(): BuilderModule {
   return {
-    id: crypto.randomUUID(),
+    id: randomId(),
     title: "",
     summary: null,
     lessons: [createDefaultLesson()],

@@ -179,9 +179,23 @@ export function QuizPlayer({ quizId, courseSlug }: { quizId: string; courseSlug:
           <div>
             <strong>Answer key</strong>
             <ul className="lesson-lock-reasons">
-              {result.answerKey.map((entry) => (
-                <li key={entry.questionId}>{entry.explanation ?? "Correct answer recorded."}</li>
-              ))}
+              {result.answerKey.map((entry) => {
+                const question = attempt?.questions.find((item) => item.id === entry.questionId);
+                const correctText = entry.correct
+                  .map(
+                    (value) =>
+                      question?.options.find((option) => option.id === value)?.text ?? value,
+                  )
+                  .join(", ");
+                return (
+                  <li key={entry.questionId}>
+                    {question && <strong>{question.prompt}</strong>}
+                    <br />
+                    Correct answer: {correctText}
+                    {entry.explanation && <> — {entry.explanation}</>}
+                  </li>
+                );
+              })}
             </ul>
           </div>
         )}

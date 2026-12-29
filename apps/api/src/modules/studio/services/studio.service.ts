@@ -86,6 +86,7 @@ export class StudioService {
       categoryId,
       {
         title: input.title,
+        description: input.description,
         format: input.format,
         priceMinor: input.priceKsh * 100,
         certificateMode: input.certificateMode,
@@ -130,6 +131,7 @@ export class StudioService {
     const categoryId = await this.resolveCategoryId(input.categorySlug);
     await this.studioCourseRepository.updateSettings(courseId, categoryId, {
       title: input.title,
+      description: input.description,
       format: input.format,
       priceMinor: input.priceKsh * 100,
       certificateMode: input.certificateMode,
@@ -262,6 +264,7 @@ export class StudioService {
     return {
       id: course.id,
       title: course.title,
+      description: course.description,
       category: { slug: course.category.slug, name: course.category.name },
       format: course.format,
       priceKsh: Math.round(course.priceMinor / 100),

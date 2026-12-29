@@ -59,7 +59,7 @@ function DashboardPage() {
               <article className="dashboard-course" key={enrollment.courseSlug}>
                 <img
                   src={enrollment.thumbnailUrl ?? "/images/courses/placeholder.jpg"}
-                  alt=""
+                  alt={enrollment.courseTitle}
                   width={340}
                   height={450}
                 />

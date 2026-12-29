@@ -96,27 +96,31 @@ function CourseDetailView({
 
       <div className="detail-body wrap">
         <div className="detail-main">
-          <section className="detail-section about-section" id="about">
-            <div className="detail-section-heading">
-              <span className="eyebrow">A little about this one</span>
-              <h2>
-                Learn something useful.
-                <br />
-                <em>Put it to work.</em>
-              </h2>
-            </div>
-            <div className="detail-about-copy">
-              <p>{course.description}</p>
-            </div>
-          </section>
+          {course.description && (
+            <section className="detail-section about-section" id="about">
+              <div className="detail-section-heading">
+                <span className="eyebrow">A little about this one</span>
+                <h2>
+                  Learn something useful.
+                  <br />
+                  <em>Put it to work.</em>
+                </h2>
+              </div>
+              <div className="detail-about-copy">
+                <p>{course.description}</p>
+              </div>
+            </section>
+          )}
 
-          <section className="detail-section outcomes-section">
-            <div className="detail-section-heading compact">
-              <span className="eyebrow">A few things you&apos;ll be able to do</span>
-              <h2>Take something with you.</h2>
-            </div>
-            <SkillList skills={course.outcomes} />
-          </section>
+          {course.outcomes.length > 0 && (
+            <section className="detail-section outcomes-section">
+              <div className="detail-section-heading compact">
+                <span className="eyebrow">A few things you&apos;ll be able to do</span>
+                <h2>Take something with you.</h2>
+              </div>
+              <SkillList skills={course.outcomes} />
+            </section>
+          )}
 
           <section className="detail-section details-table-section">
             <div className="detail-section-heading compact">

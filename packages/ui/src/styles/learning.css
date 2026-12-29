@@ -115,6 +115,12 @@
   line-height: 1.85;
   color: var(--muted-foreground);
 }
+.lesson-reading p {
+  /* Lesson content is authored as plain text in the studio (no rich-text
+     editor) — preserve the author's own line breaks instead of collapsing
+     them, since that's the only formatting a plain textarea offers. */
+  white-space: pre-wrap;
+}
 .lesson-reading ul {
   list-style: disc;
   padding-left: 24px;
@@ -279,6 +285,17 @@
   height: 140px;
   font-size: 40px;
   background: var(--sky);
+}
+.instructor-avatar-photo {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.instructor-profile .instructor-avatar-photo {
+  width: 140px;
+  height: 140px;
 }
 @media (max-width: 850px) {
   .player-layout,
@@ -1434,6 +1451,11 @@
 }
 .admin-instructor-row {
   gap: 14px;
+  /* .dashboard-goal is nowrap by default — at narrow widths this row's
+     fixed-width status chip + menu trigger have nowhere to go but overflow
+     the card, since .studio-draft-copy is the only shrinkable child. Let
+     the row wrap instead. */
+  flex-wrap: wrap;
 }
 .admin-hub-row {
   gap: 14px;
@@ -1589,6 +1611,9 @@
 
 .admin-partner-row {
   gap: 14px;
+  /* Same fix as .admin-instructor-row — three ghost-button actions are
+     flex-shrink:0, so at narrow widths this row has to wrap or overflow. */
+  flex-wrap: wrap;
 }
 .admin-partner-swatch {
   width: 36px;

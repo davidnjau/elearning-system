@@ -1,6 +1,7 @@
 import { Button, Checkbox } from "@centop/ui";
 import { Plus, Trash2 } from "lucide-react";
 
+import { randomId } from "../../../lib/random-id.js";
 import type { BuilderQuiz } from "../builder-state.js";
 import { createDefaultQuiz } from "../builder-state.js";
 import { NumericInput } from "../components/numeric-input.js";
@@ -15,13 +16,13 @@ const QUESTION_TYPES: { value: Question["type"]; label: string }[] = [
 ];
 
 function createOption(index: number): { id: string; text: string } {
-  return { id: crypto.randomUUID(), text: `Option ${String(index + 1)}` };
+  return { id: randomId(), text: `Option ${String(index + 1)}` };
 }
 
 function createQuestion(): Question {
   const options = [createOption(0), createOption(1)];
   return {
-    id: crypto.randomUUID(),
+    id: randomId(),
     position: 0,
     type: "SINGLE",
     prompt: "",

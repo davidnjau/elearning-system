@@ -17,7 +17,7 @@ export function EnrollCard({ course }: { course: CourseDetail }) {
       <div className="enroll-card-image">
         <img
           src={course.thumbnailUrl ?? "/images/courses/placeholder.jpg"}
-          alt=""
+          alt={course.title}
           width={1024}
           height={768}
         />
