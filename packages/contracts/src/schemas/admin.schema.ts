@@ -176,11 +176,21 @@ export type AdminInstructorCourse = z.infer<typeof AdminInstructorCourseSchema>;
 export const AdminInstructorDetailSchema = AdminInstructorSummarySchema.extend({
   partnerId: z.string().nullable(),
   email: z.string().nullable(),
+  phone: z.string().nullable(),
   currentAgreement: InstructorAgreementSchema.nullable(),
   agreementHistory: z.array(InstructorAgreementSchema),
   courses: z.array(AdminInstructorCourseSchema),
 });
 export type AdminInstructorDetail = z.infer<typeof AdminInstructorDetailSchema>;
+
+// Shared by both instructors and learners' "edit details" admin actions.
+export const UpdateUserDetailsRequestSchema = z.object({
+  name: z.string().min(1).optional(),
+  email: z.email().optional(),
+  phone: z.string().min(7).max(20).optional(),
+  avatarUrl: z.string().optional(),
+});
+export type UpdateUserDetailsRequest = z.infer<typeof UpdateUserDetailsRequestSchema>;
 
 export const InvitePreviewSchema = z.object({
   name: z.string(),

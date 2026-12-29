@@ -1,9 +1,10 @@
-import type { AdminLearnerListQuery } from "@centop/contracts";
+import type { AdminLearnerListQuery, UpdateUserDetailsRequest } from "@centop/contracts";
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
   fetchAdminLearner,
   fetchAdminLearners,
+  updateLearnerDetails,
   updateLearnerStatus,
 } from "../../../../lib/api-client.js";
 
@@ -34,6 +35,17 @@ export function useUpdateLearnerStatus() {
   return useMutation({
     mutationFn: (input: { id: string; action: "suspend" | "reactivate" }) =>
       updateLearnerStatus({ data: input }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["admin", "learners"] });
+    },
+  });
+}
+
+export function useUpdateLearnerDetails() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { id: string } & UpdateUserDetailsRequest) =>
+      updateLearnerDetails({ data: input }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["admin", "learners"] });
     },

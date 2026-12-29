@@ -36,7 +36,11 @@ function InstructorRow({ instructor }: { instructor: AdminInstructorSummary }) {
 
   return (
     <div className="dashboard-goal admin-instructor-row">
-      <InitialsAvatar name={instructor.name} />
+      {instructor.avatarUrl ? (
+        <img src={instructor.avatarUrl} alt="" className="image-upload-preview-circle" />
+      ) : (
+        <InitialsAvatar name={instructor.name} />
+      )}
       <div className="studio-draft-copy">
         <label>
           <Link to="/admin/instructors/$id" params={{ id: instructor.userId }}>

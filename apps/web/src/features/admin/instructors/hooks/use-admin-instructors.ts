@@ -2,6 +2,7 @@ import type {
   AdminInstructorListQuery,
   InstructorAffiliationType,
   PayoutFrequency,
+  UpdateUserDetailsRequest,
 } from "@centop/contracts";
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -13,6 +14,7 @@ import {
   inviteInstructor,
   promoteExistingUser,
   updateInstructorAffiliation,
+  updateInstructorDetails,
   updateInstructorStatus,
 } from "../../../../lib/api-client.js";
 
@@ -82,6 +84,15 @@ export function usePromoteExistingUser() {
       partnerId?: string;
       note?: string;
     }) => promoteExistingUser({ data: input }),
+    onSuccess: invalidate,
+  });
+}
+
+export function useUpdateInstructorDetails() {
+  const invalidate = useInvalidateAdminInstructors();
+  return useMutation({
+    mutationFn: (input: { id: string } & UpdateUserDetailsRequest) =>
+      updateInstructorDetails({ data: input }),
     onSuccess: invalidate,
   });
 }

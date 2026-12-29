@@ -9,6 +9,7 @@ import {
   PromoteInstructorRequestSchema,
   UpdateInstructorAffiliationRequestSchema,
   UpdateInstructorStatusRequestSchema,
+  UpdateUserDetailsRequestSchema,
 } from "@centop/contracts";
 import { createZodDto } from "nestjs-zod";
 
@@ -21,6 +22,7 @@ export class UpdateInstructorAffiliationRequestDto extends createZodDto(
 export class UpdateInstructorStatusRequestDto extends createZodDto(
   UpdateInstructorStatusRequestSchema,
 ) {}
+export class UpdateUserDetailsRequestDto extends createZodDto(UpdateUserDetailsRequestSchema) {}
 export class CreateAgreementRequestDto extends createZodDto(CreateAgreementRequestSchema) {}
 export class AdminInstructorSummaryDto extends createZodDto(AdminInstructorSummarySchema) {}
 export class AdminInstructorDetailDto extends createZodDto(AdminInstructorDetailSchema) {}

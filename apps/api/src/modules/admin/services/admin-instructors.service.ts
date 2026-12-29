@@ -9,6 +9,7 @@ import type { InstructorAgreement as InstructorAgreementRecord } from "@centop/d
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 
 import { UserAuthRepository } from "../../auth/repositories/user-auth.repository.js";
+import { normalizePhone } from "../../whatsapp/domain/phone.js";
 import { validateNewAgreement } from "../domain/agreement-validation.domain.js";
 import { resolveCertificateTemplate } from "../domain/certificate-template.domain.js";
 import type {
@@ -67,6 +68,7 @@ export class AdminInstructorsService {
       partnerName: record.partner?.name ?? null,
       partnerId: record.partnerId,
       email: record.user.email,
+      phone: record.user.phone,
       commissionBps: currentAgreement.commissionBps,
       frequency: currentAgreement.payoutFrequency,
       courseCount: record.user.coursesTaught.length,
@@ -133,6 +135,41 @@ export class AdminInstructorsService {
     const status = { suspend: "SUSPENDED", reactivate: "ACTIVE", offboard: "OFFBOARDED" } as const;
     const updated = await this.adminInstructorRepository.updateStatus(userId, status[action]);
     return toSummary(updated);
+  }
+
+  async updateDetails(
+    userId: string,
+    input: { name?: string; email?: string; phone?: string; avatarUrl?: string },
+  ): Promise<AdminInstructorSummary> {
+    await this.requireProfile(userId);
+
+    let normalizedPhone: string | undefined;
+    if (input.phone) {
+      normalizedPhone = normalizePhone(input.phone) ?? undefined;
+      if (!normalizedPhone) throw new BadRequestException("Enter a valid phone number.");
+    }
+    if (input.email) {
+      const existing = await this.userAuthRepository.findByEmail(input.email);
+      if (existing && existing.id !== userId) {
+        throw new BadRequestException("Another account already uses this email.");
+      }
+    }
+    if (normalizedPhone) {
+      const existing = await this.userAuthRepository.findByPhone(normalizedPhone);
+      if (existing && existing.id !== userId) {
+        throw new BadRequestException("Another account already uses this phone number.");
+      }
+    }
+
+    await this.userAuthRepository.updateProfile(userId, {
+      name: input.name,
+      email: input.email,
+      phone: normalizedPhone,
+      avatarUrl: input.avatarUrl,
+    });
+    const profile = await this.adminInstructorRepository.findByUserId(userId);
+    if (!profile) throw new NotFoundException("Instructor not found");
+    return toSummary(profile);
   }
 
   async updateAffiliation(

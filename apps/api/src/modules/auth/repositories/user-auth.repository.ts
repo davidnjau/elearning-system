@@ -88,4 +88,18 @@ export class UserAuthRepository {
     if (!user) throw new Error(`User ${userId} not found after addRole`);
     return user;
   }
+
+  /// Admin-driven profile edits (instructor/learner detail pages) — an
+  /// admin-trusted write, unlike the learner-facing phone link flow, which
+  /// is why it skips the WhatsApp code-proof step entirely.
+  updateProfile(
+    userId: string,
+    data: { name?: string; email?: string; phone?: string; avatarUrl?: string },
+  ): Promise<UserWithRoles> {
+    return this.prisma.user.update({
+      where: { id: userId },
+      data,
+      include: userWithRolesInclude,
+    });
+  }
 }

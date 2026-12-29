@@ -16,6 +16,7 @@ import {
   PromoteInstructorRequestDto,
   UpdateInstructorAffiliationRequestDto,
   UpdateInstructorStatusRequestDto,
+  UpdateUserDetailsRequestDto,
 } from "../dto/admin-instructor.dto.js";
 import { AdminInstructorsService } from "../services/admin-instructors.service.js";
 import { InstructorInviteService } from "../services/instructor-invite.service.js";
@@ -70,6 +71,16 @@ export class AdminInstructorsController {
     @Body() body: UpdateInstructorStatusRequestDto,
   ): Promise<AdminInstructorSummaryDto> {
     return this.adminInstructorsService.updateStatus(id, body.action);
+  }
+
+  @Patch(":id/details")
+  @ApiOperation({ summary: "Edit an instructor's name, email, phone or photo" })
+  @ApiOkResponse({ type: AdminInstructorSummaryDto })
+  updateDetails(
+    @Param("id") id: string,
+    @Body() body: UpdateUserDetailsRequestDto,
+  ): Promise<AdminInstructorSummaryDto> {
+    return this.adminInstructorsService.updateDetails(id, body);
   }
 
   @Patch(":id/affiliation")

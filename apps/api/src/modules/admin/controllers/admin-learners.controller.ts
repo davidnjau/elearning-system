@@ -8,6 +8,7 @@ import {
   AdminLearnerDetailDto,
   AdminLearnerListQueryDto,
   AdminLearnerSummaryDto,
+  UpdateLearnerDetailsRequestDto,
   UpdateLearnerStatusRequestDto,
 } from "../dto/admin-learner.dto.js";
 import { AdminLearnersService } from "../services/admin-learners.service.js";
@@ -40,5 +41,15 @@ export class AdminLearnersController {
     @Body() body: UpdateLearnerStatusRequestDto,
   ): Promise<AdminLearnerSummaryDto> {
     return this.adminLearnersService.updateStatus(id, body.action);
+  }
+
+  @Patch(":id/details")
+  @ApiOperation({ summary: "Edit a learner's name, email or phone" })
+  @ApiOkResponse({ type: AdminLearnerSummaryDto })
+  updateDetails(
+    @Param("id") id: string,
+    @Body() body: UpdateLearnerDetailsRequestDto,
+  ): Promise<AdminLearnerSummaryDto> {
+    return this.adminLearnersService.updateDetails(id, body);
   }
 }

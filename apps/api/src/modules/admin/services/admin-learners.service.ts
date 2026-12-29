@@ -1,6 +1,8 @@
 import type { AdminLearnerDetail, AdminLearnerSummary } from "@centop/contracts";
-import { Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 
+import { UserAuthRepository } from "../../auth/repositories/user-auth.repository.js";
+import { normalizePhone } from "../../whatsapp/domain/phone.js";
 import type {
   AdminLearnerDetailRecord,
   AdminLearnerRecord,
@@ -9,7 +11,10 @@ import { AdminLearnerRepository } from "../repositories/admin-learner.repository
 
 @Injectable()
 export class AdminLearnersService {
-  constructor(private readonly adminLearnerRepository: AdminLearnerRepository) {}
+  constructor(
+    private readonly adminLearnerRepository: AdminLearnerRepository,
+    private readonly userAuthRepository: UserAuthRepository,
+  ) {}
 
   async list(search: string | undefined): Promise<AdminLearnerSummary[]> {
     const records = await this.adminLearnerRepository.list(search);
@@ -34,6 +39,41 @@ export class AdminLearnersService {
     const existing = await this.adminLearnerRepository.findById(id);
     if (!existing) throw new NotFoundException("Learner not found");
     const updated = await this.adminLearnerRepository.setSuspended(id, action === "suspend");
+    return toSummary(updated);
+  }
+
+  async updateDetails(
+    id: string,
+    input: { name?: string; email?: string; phone?: string },
+  ): Promise<AdminLearnerSummary> {
+    const existing = await this.adminLearnerRepository.findById(id);
+    if (!existing) throw new NotFoundException("Learner not found");
+
+    let normalizedPhone: string | undefined;
+    if (input.phone) {
+      normalizedPhone = normalizePhone(input.phone) ?? undefined;
+      if (!normalizedPhone) throw new BadRequestException("Enter a valid phone number.");
+    }
+    if (input.email) {
+      const emailOwner = await this.userAuthRepository.findByEmail(input.email);
+      if (emailOwner && emailOwner.id !== id) {
+        throw new BadRequestException("Another account already uses this email.");
+      }
+    }
+    if (normalizedPhone) {
+      const phoneOwner = await this.userAuthRepository.findByPhone(normalizedPhone);
+      if (phoneOwner && phoneOwner.id !== id) {
+        throw new BadRequestException("Another account already uses this phone number.");
+      }
+    }
+
+    await this.userAuthRepository.updateProfile(id, {
+      name: input.name,
+      email: input.email,
+      phone: normalizedPhone,
+    });
+    const updated = await this.adminLearnerRepository.findById(id);
+    if (!updated) throw new NotFoundException("Learner not found");
     return toSummary(updated);
   }
 }

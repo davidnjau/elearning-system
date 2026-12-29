@@ -47,6 +47,7 @@ import type {
   StudioValidationIssue,
   SetWhatsAppLinkNumberRequest,
   SubmitQuizAttemptResponse,
+  UpdateUserDetailsRequest,
   WhatsAppBroadcast,
   WhatsAppLinkNumberValue,
   WhatsAppQr,
@@ -707,6 +708,36 @@ export const updateInstructorStatus = createServerFn({ method: "POST" })
       throw new Error((await parseErrorDetail(response)) ?? "Could not update this instructor");
     }
     return (await response.json()) as AdminInstructorSummary;
+  });
+
+export const updateInstructorDetails = createServerFn({ method: "POST" })
+  .validator((input: { id: string } & UpdateUserDetailsRequest) => input)
+  .handler(async ({ data }): Promise<AdminInstructorSummary> => {
+    const { id, ...body } = data;
+    const response = await fetch(apiUrl(`/admin/instructors/${encodeURIComponent(id)}/details`), {
+      method: "PATCH",
+      headers: { "content-type": "application/json", ...authHeader() },
+      body: JSON.stringify(body),
+    });
+    if (!response.ok) {
+      throw new Error((await parseErrorDetail(response)) ?? "Could not update this instructor");
+    }
+    return (await response.json()) as AdminInstructorSummary;
+  });
+
+export const updateLearnerDetails = createServerFn({ method: "POST" })
+  .validator((input: { id: string } & UpdateUserDetailsRequest) => input)
+  .handler(async ({ data }): Promise<AdminLearnerSummary> => {
+    const { id, ...body } = data;
+    const response = await fetch(apiUrl(`/admin/learners/${encodeURIComponent(id)}/details`), {
+      method: "PATCH",
+      headers: { "content-type": "application/json", ...authHeader() },
+      body: JSON.stringify(body),
+    });
+    if (!response.ok) {
+      throw new Error((await parseErrorDetail(response)) ?? "Could not update this learner");
+    }
+    return (await response.json()) as AdminLearnerSummary;
   });
 
 export const updateInstructorAffiliation = createServerFn({ method: "POST" })

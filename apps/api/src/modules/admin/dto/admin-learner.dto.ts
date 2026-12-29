@@ -3,6 +3,7 @@ import {
   AdminLearnerListQuerySchema,
   AdminLearnerSummarySchema,
   UpdateLearnerStatusRequestSchema,
+  UpdateUserDetailsRequestSchema,
 } from "@centop/contracts";
 import { createZodDto } from "nestjs-zod";
 
@@ -10,3 +11,4 @@ export class AdminLearnerListQueryDto extends createZodDto(AdminLearnerListQuery
 export class AdminLearnerSummaryDto extends createZodDto(AdminLearnerSummarySchema) {}
 export class AdminLearnerDetailDto extends createZodDto(AdminLearnerDetailSchema) {}
 export class UpdateLearnerStatusRequestDto extends createZodDto(UpdateLearnerStatusRequestSchema) {}
+export class UpdateLearnerDetailsRequestDto extends createZodDto(UpdateUserDetailsRequestSchema) {}

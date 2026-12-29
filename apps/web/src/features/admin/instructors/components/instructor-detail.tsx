@@ -13,13 +13,16 @@ import {
   DialogTitle,
   InitialsAvatar,
 } from "@centop/ui";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { NumericInput } from "../../../studio/components/numeric-input.js";
+import { ImageUploadField } from "../../../uploads/components/image-upload-field.js";
 import {
   useAgreementHistory,
   useCreateInstructorAgreement,
   useUpdateInstructorAffiliation,
+  useUpdateInstructorDetails,
+  useUpdateInstructorStatus,
 } from "../hooks/use-admin-instructors.js";
 
 import { commissionLabel } from "./instructor-list.js";
@@ -148,6 +151,107 @@ function EditTermsDialog({
   );
 }
 
+function EditDetailsDialog({
+  instructor,
+  open,
+  onOpenChange,
+}: {
+  instructor: AdminInstructorDetail;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const [name, setName] = useState(instructor.name);
+  const [email, setEmail] = useState(instructor.email ?? "");
+  const [phone, setPhone] = useState(instructor.phone ?? "");
+  const [avatarUrl, setAvatarUrl] = useState(instructor.avatarUrl);
+  const updateDetails = useUpdateInstructorDetails();
+  const nameId = useId();
+  const emailId = useId();
+  const phoneId = useId();
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Edit details</DialogTitle>
+        </DialogHeader>
+
+        <ImageUploadField label="Photo" shape="circle" value={avatarUrl} onChange={setAvatarUrl} />
+        <label className="builder-field" htmlFor={nameId}>
+          Name
+          <input
+            id={nameId}
+            value={name}
+            onChange={(e) => {
+              setName(e.target.value);
+            }}
+          />
+        </label>
+        <label className="builder-field" htmlFor={emailId}>
+          Email
+          <input
+            id={emailId}
+            type="email"
+            value={email}
+            onChange={(e) => {
+              setEmail(e.target.value);
+            }}
+          />
+        </label>
+        <label className="builder-field" htmlFor={phoneId}>
+          Phone
+          <input
+            id={phoneId}
+            type="tel"
+            value={phone}
+            onChange={(e) => {
+              setPhone(e.target.value);
+            }}
+          />
+        </label>
+
+        {updateDetails.isError && (
+          <div className="auth-card-error" role="alert">
+            {updateDetails.error.message}
+          </div>
+        )}
+
+        <DialogFooter>
+          <Button
+            variant="outline"
+            onClick={() => {
+              onOpenChange(false);
+            }}
+          >
+            Cancel
+          </Button>
+          <Button
+            disabled={updateDetails.isPending || !name.trim()}
+            onClick={() => {
+              updateDetails.mutate(
+                {
+                  id: instructor.userId,
+                  name: name.trim(),
+                  email: email.trim() || undefined,
+                  phone: phone.trim() || undefined,
+                  avatarUrl: avatarUrl ?? undefined,
+                },
+                {
+                  onSuccess: () => {
+                    onOpenChange(false);
+                  },
+                },
+              );
+            }}
+          >
+            {updateDetails.isPending ? "Saving…" : "Save details"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function AffiliationControl({
   instructor,
   partners,
@@ -228,20 +332,69 @@ export function InstructorDetail({
   partners: Partner[];
 }) {
   const [editingTerms, setEditingTerms] = useState(false);
+  const [editingDetails, setEditingDetails] = useState(false);
   const { data: history } = useAgreementHistory(instructor.userId);
+  const updateStatus = useUpdateInstructorStatus();
 
   return (
     <div className="admin-panel admin-detail">
       <div className="admin-detail-header">
-        <InitialsAvatar name={instructor.name} />
+        {instructor.avatarUrl ? (
+          <img src={instructor.avatarUrl} alt="" className="image-upload-preview-circle" />
+        ) : (
+          <InitialsAvatar name={instructor.name} />
+        )}
         <div>
           <h2>{instructor.name}</h2>
-          <p className="feature-note">{instructor.email}</p>
+          <p className="feature-note">
+            {instructor.email}
+            {instructor.phone ? ` · ${instructor.phone}` : ""}
+          </p>
         </div>
         <span className={`approval-status admin-status-${instructor.status.toLowerCase()}`}>
           {instructor.status.toLowerCase().replace("_", " ")}
         </span>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            setEditingDetails(true);
+          }}
+        >
+          Edit details
+        </Button>
+        {instructor.status === "ACTIVE" ? (
+          <Button
+            variant="destructive"
+            size="sm"
+            disabled={updateStatus.isPending}
+            onClick={() => {
+              updateStatus.mutate({ id: instructor.userId, action: "suspend" });
+            }}
+          >
+            Suspend
+          </Button>
+        ) : (
+          instructor.status !== "OFFBOARDED" && (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={updateStatus.isPending}
+              onClick={() => {
+                updateStatus.mutate({ id: instructor.userId, action: "reactivate" });
+              }}
+            >
+              Reactivate
+            </Button>
+          )
+        )}
       </div>
+
+      <EditDetailsDialog
+        instructor={instructor}
+        open={editingDetails}
+        onOpenChange={setEditingDetails}
+      />
 
       <section className="admin-detail-section">
         <span className="eyebrow">Affiliation</span>
