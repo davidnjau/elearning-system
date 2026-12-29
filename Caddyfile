@@ -1,4 +1,11 @@
 centop.centafrique.com {
+	# Public-bucket uploads (profile pictures, course thumbnails, platform
+	# logo) — SeaweedFS itself has no published port, this is the only way
+	# browsers can fetch what apps/api uploads there. Matches
+	# PUBLIC_MEDIA_BASE_URL in .env.
+	handle_path /media/* {
+		reverse_proxy seaweedfs:8333
+	}
 	reverse_proxy web:3000
 }
 
@@ -6,5 +13,8 @@ centop.centafrique.com {
 # centop.centafrique.com's DNS cutover is live — plain HTTP only (Let's
 # Encrypt can't issue a cert for a bare IP). Remove once DNS is sorted.
 http://159.198.66.56 {
+	handle_path /media/* {
+		reverse_proxy seaweedfs:8333
+	}
 	reverse_proxy web:3000
 }

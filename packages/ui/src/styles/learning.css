@@ -1485,6 +1485,22 @@
 .admin-status-deactivated {
   color: var(--muted-foreground);
 }
+.image-upload-preview {
+  width: 120px;
+  height: 68px;
+  object-fit: cover;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  margin-bottom: 4px;
+}
+.image-upload-preview-circle {
+  width: 64px;
+  height: 64px;
+  object-fit: cover;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  margin-bottom: 4px;
+}
 .admin-course-featured-star {
   display: inline-block;
   margin-left: 6px;

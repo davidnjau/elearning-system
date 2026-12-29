@@ -1,3 +1,4 @@
+import fastifyMultipart from "@fastify/multipart";
 import { NestFactory } from "@nestjs/core";
 import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
@@ -9,6 +10,8 @@ import { AppModule } from "./app.module.js";
 import { HttpExceptionFilter } from "./common/filters/http-exception.filter.js";
 import { validateEnv } from "./config/env.validation.js";
 
+const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+
 async function bootstrap(): Promise<void> {
   const env = validateEnv(process.env);
 
@@ -18,6 +21,8 @@ async function bootstrap(): Promise<void> {
     // against the exact raw bytes it signed, before any JSON parsing.
     rawBody: true,
   });
+
+  await app.register(fastifyMultipart, { limits: { fileSize: MAX_UPLOAD_BYTES } });
 
   app.useLogger(app.get(Logger));
   app.setGlobalPrefix("api/v1");

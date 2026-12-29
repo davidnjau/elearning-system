@@ -83,7 +83,7 @@ export function SiteHeader({
                 )}
                 {user.roles.includes("ADMIN") && (
                   <DropdownMenuItem asChild>
-                    <Link to="/admin/instructors">
+                    <Link to="/admin">
                       <ShieldCheck size={15} /> Admin
                     </Link>
                   </DropdownMenuItem>

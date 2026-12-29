@@ -155,6 +155,24 @@ export const fetchInstructorDetail = createServerFn({ method: "GET" })
     return (await response.json()) as InstructorProfile;
   });
 
+export const uploadImage = createServerFn({ method: "POST" })
+  .validator((formData: FormData) => formData)
+  .handler(async ({ data: formData }): Promise<{ url: string }> => {
+    const file = formData.get("file");
+    if (!(file instanceof File)) throw new Error("No file provided");
+    const apiFormData = new FormData();
+    apiFormData.append("file", file, file.name);
+    const response = await fetch(apiUrl("/uploads/image"), {
+      method: "POST",
+      headers: authHeader(),
+      body: apiFormData,
+    });
+    if (!response.ok) {
+      throw new Error((await parseErrorDetail(response)) ?? "Could not upload the image");
+    }
+    return (await response.json()) as { url: string };
+  });
+
 export const subscribeToNewsletter = createServerFn({ method: "POST" })
   .validator((email: string) => email)
   .handler(async ({ data: email }): Promise<NewsletterSubscribeResponse> => {
