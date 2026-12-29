@@ -39,8 +39,10 @@ import type {
   StudioModule,
   StudioModulePatch,
   StudioValidationIssue,
+  SetWhatsAppLinkNumberRequest,
   SubmitQuizAttemptResponse,
   WhatsAppBroadcast,
+  WhatsAppLinkNumberValue,
   WhatsAppQr,
   WhatsAppSessionStatus,
 } from "@centop/contracts";
@@ -902,3 +904,42 @@ export const fetchWhatsAppQr = createServerFn({ method: "GET" }).handler(
     return (await response.json()) as WhatsAppQr;
   },
 );
+
+export const restartWhatsAppSession = createServerFn({ method: "POST" }).handler(
+  async (): Promise<WhatsAppSessionStatus> => {
+    const response = await fetch(apiUrl("/admin/whatsapp/session/restart"), {
+      method: "POST",
+      headers: authHeader(),
+    });
+    if (!response.ok) {
+      throw new Error((await parseErrorDetail(response)) ?? "Could not restart the session");
+    }
+    return (await response.json()) as WhatsAppSessionStatus;
+  },
+);
+
+export const fetchWhatsAppLinkNumber = createServerFn({ method: "GET" }).handler(
+  async (): Promise<WhatsAppLinkNumberValue> => {
+    const response = await fetch(apiUrl("/admin/whatsapp/session/number"), {
+      headers: authHeader(),
+    });
+    if (!response.ok) {
+      throw new Error(`Fetching the WhatsApp number failed with status ${String(response.status)}`);
+    }
+    return (await response.json()) as WhatsAppLinkNumberValue;
+  },
+);
+
+export const setWhatsAppLinkNumber = createServerFn({ method: "POST" })
+  .validator((input: SetWhatsAppLinkNumberRequest) => input)
+  .handler(async ({ data }): Promise<WhatsAppLinkNumberValue> => {
+    const response = await fetch(apiUrl("/admin/whatsapp/session/number"), {
+      method: "PUT",
+      headers: { "content-type": "application/json", ...authHeader() },
+      body: JSON.stringify(data),
+    });
+    if (!response.ok) {
+      throw new Error((await parseErrorDetail(response)) ?? "Could not save the number");
+    }
+    return (await response.json()) as WhatsAppLinkNumberValue;
+  });

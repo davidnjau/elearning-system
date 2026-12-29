@@ -7,6 +7,7 @@ import {
   LINK_TOKEN_TTL_MS,
   validateLinkToken,
 } from "../domain/link-token.js";
+import { WhatsAppLinkNumberRepository } from "../repositories/whatsapp-link-number.repository.js";
 import { WhatsAppLinkTokenRepository } from "../repositories/whatsapp-link-token.repository.js";
 
 export interface LinkTokenResult {
@@ -15,13 +16,12 @@ export interface LinkTokenResult {
   expiresAt: Date;
 }
 
-const WHATSAPP_LINK_NUMBER = process.env.WAHA_LINK_NUMBER ?? "";
-
 @Injectable()
 export class AccountLinkService {
   constructor(
     private readonly linkTokenRepository: WhatsAppLinkTokenRepository,
     private readonly userAuthRepository: UserAuthRepository,
+    private readonly linkNumberRepository: WhatsAppLinkNumberRepository,
   ) {}
 
   /// Called from the already-authenticated /account page — proves "this
@@ -30,6 +30,13 @@ export class AccountLinkService {
   /// (see ConversationService), which proves the second half: "this phone
   /// sent that code."
   async createLinkToken(userId: string): Promise<LinkTokenResult> {
+    const number = await this.linkNumberRepository.get();
+    if (!number) {
+      throw new BadRequestException(
+        "WhatsApp isn't set up yet — ask an admin to add the number at /link-whatsapp first.",
+      );
+    }
+
     const token = generateLinkToken();
     const expiresAt = new Date(Date.now() + LINK_TOKEN_TTL_MS);
     await this.linkTokenRepository.create(userId, hashLinkToken(token), expiresAt);
@@ -37,7 +44,7 @@ export class AccountLinkService {
     const prefilledText = encodeURIComponent(token);
     return {
       token,
-      waMeUrl: `https://wa.me/${WHATSAPP_LINK_NUMBER}?text=${prefilledText}`,
+      waMeUrl: `https://wa.me/${number}?text=${prefilledText}`,
       expiresAt,
     };
   }

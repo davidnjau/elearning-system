@@ -727,3 +727,13 @@ model WhatsAppBroadcast {
   createdBy User    @relation("WhatsAppBroadcastCreatedBy", fields: [createdById], references: [id])
   course    Course? @relation(fields: [courseId], references: [id])
 }
+
+/// Singleton row (always id "singleton") holding the dedicated WhatsApp
+/// number learners message to link their account — admin-editable from
+/// /link-whatsapp instead of an env var, since it's a runtime setting that
+/// changes if the linked phone ever changes, not a deploy-time secret.
+model WhatsAppLinkNumber {
+  id        String   @id @default("singleton")
+  number    String
+  updatedAt DateTime @updatedAt
+}

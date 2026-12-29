@@ -11,6 +11,7 @@ import { AdminBroadcastController } from "./controllers/admin-broadcast.controll
 import { AdminWhatsAppSessionController } from "./controllers/admin-session.controller.js";
 import { WhatsAppWebhookController } from "./controllers/whatsapp-webhook.controller.js";
 import { WhatsAppBroadcastRepository } from "./repositories/whatsapp-broadcast.repository.js";
+import { WhatsAppLinkNumberRepository } from "./repositories/whatsapp-link-number.repository.js";
 import { WhatsAppLinkTokenRepository } from "./repositories/whatsapp-link-token.repository.js";
 import { WhatsAppMessageRepository } from "./repositories/whatsapp-message.repository.js";
 import { WhatsAppSendRepository } from "./repositories/whatsapp-send.repository.js";
@@ -49,6 +50,7 @@ import { WHATSAPP_OUTBOUND_QUEUE } from "./whatsapp.constants.js";
     WahaSessionService,
     WhatsAppSessionRepository,
     WhatsAppLinkTokenRepository,
+    WhatsAppLinkNumberRepository,
     WhatsAppSendRepository,
     WhatsAppWebhookEventRepository,
     WhatsAppBroadcastRepository,

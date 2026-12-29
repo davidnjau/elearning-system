@@ -70,6 +70,11 @@ services:
     restart: unless-stopped
     environment:
       WAHA_API_KEY: ${WAHA_API_KEY:-dev-waha-key}
+      # NOWEB talks to WhatsApp directly (no Chromium/Puppeteer) — WEBJS
+      # (the WAHA default) hit a known flaky "Failed to re-inject after
+      # navigation auth timeout" bug that logs a session out right after
+      # scanning. NOWEB avoids that whole failure class.
+      WHATSAPP_DEFAULT_ENGINE: ${WHATSAPP_DEFAULT_ENGINE:-NOWEB}
     volumes:
       - waha-sessions:/app/.sessions
 

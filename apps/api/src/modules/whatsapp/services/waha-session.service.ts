@@ -28,4 +28,38 @@ export class WahaSessionService {
     const buffer = Buffer.from(await res.arrayBuffer());
     return `data:image/png;base64,${buffer.toString("base64")}`;
   }
+
+  /// Deletes and recreates the session from scratch — needed (rather than
+  /// just restarting) because the engine (WEBJS/NOWEB/GOWS) is fixed at
+  /// session-creation time; an existing session can't switch engines, so a
+  /// stuck/FAILED session created before a WHATSAPP_DEFAULT_ENGINE change
+  /// would otherwise keep using its original engine forever. Webhook config
+  /// mirrors apps/worker/src/whatsapp/bootstrap.ts — duplicated rather than
+  /// shared since api and worker are separate apps.
+  async restartSession(): Promise<string> {
+    await fetch(`${WAHA_URL}/api/sessions/${WAHA_SESSION}`, {
+      method: "DELETE",
+      headers: { "X-Api-Key": WAHA_API_KEY },
+    }).catch(() => undefined);
+
+    await fetch(`${WAHA_URL}/api/sessions`, {
+      method: "POST",
+      headers: { "X-Api-Key": WAHA_API_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: WAHA_SESSION,
+        start: true,
+        config: {
+          webhooks: [
+            {
+              url: process.env.WAHA_WEBHOOK_URL ?? "http://api:3001/api/v1/webhooks/whatsapp",
+              events: ["message.any", "message.ack", "session.status"],
+              hmac: { key: process.env.WAHA_WEBHOOK_SECRET ?? "" },
+            },
+          ],
+        },
+      }),
+    });
+
+    return this.getStatus();
+  }
 }

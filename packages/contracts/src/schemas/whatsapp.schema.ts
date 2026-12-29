@@ -32,3 +32,13 @@ export const WhatsAppQrSchema = z.object({
   qrDataUrl: z.string().nullable(),
 });
 export type WhatsAppQr = z.infer<typeof WhatsAppQrSchema>;
+
+export const WhatsAppLinkNumberSchema = z.object({
+  number: z.string().nullable(),
+});
+export type WhatsAppLinkNumberValue = z.infer<typeof WhatsAppLinkNumberSchema>;
+
+export const SetWhatsAppLinkNumberRequestSchema = z.object({
+  number: z.string().min(7).max(20),
+});
+export type SetWhatsAppLinkNumberRequest = z.infer<typeof SetWhatsAppLinkNumberRequestSchema>;
