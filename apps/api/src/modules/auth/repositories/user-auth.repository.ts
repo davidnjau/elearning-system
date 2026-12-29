@@ -91,14 +91,24 @@ export class UserAuthRepository {
 
   /// Admin-driven profile edits (instructor/learner detail pages) — an
   /// admin-trusted write, unlike the learner-facing phone link flow, which
-  /// is why it skips the WhatsApp code-proof step entirely.
+  /// is why it skips the WhatsApp code-proof step entirely. Still has to
+  /// keep whatsappOptedInAt consistent with every other phone-setting path
+  /// (setPhone, createWithRole) — otherwise an admin-entered phone number
+  /// never opts in, and broadcasts silently skip that user despite them
+  /// having a phone on file.
   updateProfile(
     userId: string,
     data: { name?: string; email?: string; phone?: string | null; avatarUrl?: string },
   ): Promise<UserWithRoles> {
     return this.prisma.user.update({
       where: { id: userId },
-      data,
+      data: {
+        name: data.name,
+        email: data.email,
+        phone: data.phone,
+        avatarUrl: data.avatarUrl,
+        ...(data.phone !== undefined && { whatsappOptedInAt: data.phone ? new Date() : null }),
+      },
       include: userWithRolesInclude,
     });
   }
