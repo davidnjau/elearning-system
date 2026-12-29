@@ -1,6 +1,8 @@
-import type { CertificateStatus, DashboardResponse } from "@centop/contracts";
+import type { CertificateStatus, DashboardResponse, StudioLessonContent } from "@centop/contracts";
+import type { LessonType } from "@centop/db";
 import { ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 
+import { CourseRepository } from "../../catalog/repositories/course.repository.js";
 import { CertificateRequestRepository } from "../repositories/certificate-request.repository.js";
 import {
   EnrollmentRepository,
@@ -10,6 +12,24 @@ import { LessonLookupRepository } from "../repositories/lesson-lookup.repository
 import { LessonProgressRepository } from "../repositories/lesson-progress.repository.js";
 
 import { CompletionService } from "./completion.service.js";
+import { GateService } from "./gate.service.js";
+
+export type NextLessonResult =
+  | { status: "not-enrolled" }
+  | { status: "no-course" }
+  | { status: "complete" }
+  | { status: "locked"; reason: string }
+  | {
+      status: "lesson";
+      enrollmentId: string;
+      lesson: {
+        id: string;
+        title: string;
+        type: LessonType;
+        content: StudioLessonContent;
+        quizId: string | null;
+      };
+    };
 
 @Injectable()
 export class ProgressService {
@@ -19,6 +39,8 @@ export class ProgressService {
     private readonly lessonProgressRepository: LessonProgressRepository,
     private readonly certificateRequestRepository: CertificateRequestRepository,
     private readonly completionService: CompletionService,
+    private readonly courseRepository: CourseRepository,
+    private readonly gateService: GateService,
   ) {}
 
   async completeLesson(userId: string, lessonId: string): Promise<void> {
@@ -83,6 +105,66 @@ export class ProgressService {
     if (request?.status === "PENDING") return "PENDING";
     if (request?.status === "REJECTED") return "REJECTED";
     return null;
+  }
+
+  /// Resolves the next lesson a learner should see when "continuing" a
+  /// course through a linear interface like the WhatsApp bot — the first
+  /// incomplete lesson in course order, respecting the same gate rules the
+  /// web course player enforces (see GateService.evaluateCourse).
+  async findNextLesson(userId: string, courseSlug: string): Promise<NextLessonResult> {
+    const course = await this.courseRepository.findPublishedBySlugWithOutline(courseSlug);
+    if (!course) return { status: "no-course" };
+
+    const enrollment = await this.enrollmentRepository.findByUserAndCourse(userId, course.id);
+    if (!enrollment) return { status: "not-enrolled" };
+
+    const modules = course.publishedVersion?.modules ?? [];
+    const allLessons = modules.flatMap((courseModule) => courseModule.lessons);
+    if (allLessons.length === 0) return { status: "complete" };
+
+    const progress = await this.lessonProgressRepository.findByUserAndLessonIds(
+      userId,
+      allLessons.map((lesson) => lesson.id),
+    );
+    const completedIds = new Set(
+      progress.filter((row) => row.completedAt).map((row) => row.lessonId),
+    );
+
+    const nextLesson = allLessons.find((lesson) => !completedIds.has(lesson.id));
+    if (!nextLesson) return { status: "complete" };
+
+    const { lessonEvaluations } = await this.gateService.evaluateCourse(
+      enrollment,
+      modules.map((courseModule) => ({
+        id: courseModule.id,
+        lessons: courseModule.lessons.map((lesson) => ({
+          id: lesson.id,
+          isRequired: lesson.isRequired,
+          type: lesson.type,
+          quizId: lesson.quiz?.id ?? null,
+        })),
+      })),
+      completedIds,
+    );
+    const evaluation = lessonEvaluations.get(nextLesson.id);
+    if (evaluation && !evaluation.unlocked) {
+      return {
+        status: "locked",
+        reason: evaluation.reasons[0]?.message ?? "This lesson is locked",
+      };
+    }
+
+    return {
+      status: "lesson",
+      enrollmentId: enrollment.id,
+      lesson: {
+        id: nextLesson.id,
+        title: nextLesson.title,
+        type: nextLesson.type,
+        content: nextLesson.content as StudioLessonContent,
+        quizId: nextLesson.quiz?.id ?? null,
+      },
+    };
   }
 
   private async assertEnrolledInLessonCourse(

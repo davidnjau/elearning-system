@@ -70,9 +70,9 @@ export class WhatsAppNudgesCron {
 
       const courseTitle = user.enrollments[0]?.course.title ?? "your course";
       const text =
-        `Hi ${user.name.split(" ")[0] ?? "there"}! It's been a while since you worked on ` +
+        `👋 Hi ${user.name.split(" ")[0] ?? "there"}! It's been a while since you worked on ` +
         `"${courseTitle}" on CENTOP Academy. Pick up where you left off whenever you're ready — ` +
-        `reply "progress" to see how far you've got, or "courses" to explore something new.`;
+        `reply "learn" to continue, "progress" to see how far you've got, or "courses" to explore something new.`;
 
       const send = await this.prisma.whatsAppSend.create({
         data: {

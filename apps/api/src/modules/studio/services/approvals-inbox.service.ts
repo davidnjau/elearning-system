@@ -147,8 +147,8 @@ export class ApprovalsInboxService {
   ): Promise<void> {
     if (!notice.phone || !notice.whatsappOptedIn) return;
     const text = approved
-      ? `Good news! Your request to unlock "${notice.itemTitle}" in "${notice.courseTitle}" was approved.`
-      : `Your request to unlock "${notice.itemTitle}" in "${notice.courseTitle}" was declined — check the course page for details.`;
+      ? `🔓 Good news! Your request to unlock "${notice.itemTitle}" in "${notice.courseTitle}" was approved.`
+      : `🔒 Your request to unlock "${notice.itemTitle}" in "${notice.courseTitle}" was declined — check the course page for details.`;
     await this.sendService.enqueue({
       chatPhone: notice.phone,
       module: "notifications",
@@ -163,8 +163,8 @@ export class ApprovalsInboxService {
   ): Promise<void> {
     if (!notice.phone || !notice.whatsappOptedIn) return;
     const text = approved
-      ? `Your certificate for "${notice.courseTitle}" has been approved and issued! Check your dashboard.`
-      : `Your certificate request for "${notice.courseTitle}" was declined — check the course page for details.`;
+      ? `🎓 Your certificate for "${notice.courseTitle}" has been approved and issued! Check your dashboard.`
+      : `😕 Your certificate request for "${notice.courseTitle}" was declined — check the course page for details.`;
     await this.sendService.enqueue({
       chatPhone: notice.phone,
       module: "notifications",

@@ -215,8 +215,8 @@ export class AdminInstructorsService {
     if (!partner?.contactPhone) return;
     const text =
       change === "added"
-        ? `${instructorName} has joined ${partner.name}'s instructor roster on CENTOP Academy.`
-        : `${instructorName} is no longer listed under ${partner.name}'s instructor roster on CENTOP Academy.`;
+        ? `👋 ${instructorName} has joined ${partner.name}'s instructor roster on CENTOP Academy.`
+        : `👋 ${instructorName} is no longer listed under ${partner.name}'s instructor roster on CENTOP Academy.`;
     await this.sendService.enqueue({
       chatPhone: partner.contactPhone,
       module: "notifications",

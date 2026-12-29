@@ -161,7 +161,7 @@ export class InstructorInviteService {
       kind: "partner_instructor_added",
       payload: {
         type: "text",
-        text: `${instructorName} has joined ${partner.name}'s instructor roster on CENTOP Academy.`,
+        text: `👋 ${instructorName} has joined ${partner.name}'s instructor roster on CENTOP Academy.`,
       },
     });
   }

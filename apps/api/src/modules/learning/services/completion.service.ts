@@ -50,7 +50,11 @@ export class CompletionService {
     // already-passed quiz) — nothing new happened, so don't re-notify.
     if (enrollment.certificateIssuedAt) return;
 
-    await this.notifyMilestone(userId, "course_completed", `You've completed "${course.title}"!`);
+    await this.notifyMilestone(
+      userId,
+      "course_completed",
+      `🏆 You've completed "${course.title}"!`,
+    );
 
     if (course.certificateMode === "NONE") return;
 
@@ -75,7 +79,7 @@ export class CompletionService {
         await this.notifyMilestone(
           userId,
           "certificate_issued",
-          `Your certificate for "${course.title}" has been issued! Check your dashboard.`,
+          `🎓 Your certificate for "${course.title}" has been issued! Check your dashboard.`,
         );
       }
       return;

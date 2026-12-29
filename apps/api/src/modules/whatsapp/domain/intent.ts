@@ -2,6 +2,7 @@ export type WhatsAppIntent =
   | { kind: "browse" }
   | { kind: "progress" }
   | { kind: "enrol"; courseRef: string }
+  | { kind: "learn" }
   | { kind: "menu" }
   | { kind: "optout" }
   | { kind: "optin" }
@@ -9,6 +10,7 @@ export type WhatsAppIntent =
 
 const BROWSE = /\b(courses?|catalogue|catalog|browse|what('?s| is) available|classes?)\b/i;
 const PROGRESS = /\b(progress|my course|how (am|are) i doing|status)\b/i;
+const LEARN = /\b(learn|continue learning|resume|study)\b/i;
 const MENU = /\b(menu|help|back)\b/i;
 const OPTOUT = /^\s*stop\s*$/i;
 const OPTIN = /^\s*start\s*$/i;
@@ -31,6 +33,7 @@ export function detectIntent(text: string): WhatsAppIntent {
   if (OPTOUT.test(t)) return { kind: "optout" };
   if (OPTIN.test(t)) return { kind: "optin" };
   if (MENU.test(t)) return { kind: "menu" };
+  if (LEARN.test(t)) return { kind: "learn" };
 
   const verb = ENROL_VERB.exec(t);
   if (verb) return { kind: "enrol", courseRef: verb[2] ?? "" };

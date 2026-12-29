@@ -58,7 +58,7 @@ export class EnrollmentService {
         kind: "enrollment_confirmed",
         payload: {
           type: "text",
-          text: `You're enrolled in "${courseTitle}"! Reply "progress" any time to check how you're doing.`,
+          text: `🎉 You're enrolled in "${courseTitle}"! Reply "learn" to start, or "progress" any time to check how you're doing.`,
         },
       });
     }
@@ -70,7 +70,7 @@ export class EnrollmentService {
         kind: "instructor_new_enrollment",
         payload: {
           type: "text",
-          text: `New enrollment: ${learner?.name ?? "A learner"} just enrolled in "${courseTitle}".`,
+          text: `🙋 New enrollment: ${learner?.name ?? "A learner"} just enrolled in "${courseTitle}".`,
         },
       });
     }

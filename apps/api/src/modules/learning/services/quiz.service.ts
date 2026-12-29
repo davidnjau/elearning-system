@@ -119,6 +119,7 @@ export class QuizService {
     userId: string,
     attemptId: string,
     answers: Record<string, string[]>,
+    source: "web" | "whatsapp" = "web",
   ): Promise<SubmitQuizAttemptResponse> {
     const attempt = await this.quizAttemptRepository.findById(attemptId);
     if (!attempt) throw new NotFoundException(`Attempt "${attemptId}" not found`);
@@ -163,7 +164,11 @@ export class QuizService {
     if (passed) {
       await this.lessonProgressRepository.markComplete(userId, quiz.lessonId);
       await this.completionService.onLessonCompleted(userId, enrollment.id);
-      await this.notifyQuizPassed(userId, quiz.lessonId, scorePct);
+      // The chat flow already reports pass/fail inline — only ping
+      // separately for web-origin attempts, to avoid double-notifying.
+      if (source === "web") {
+        await this.notifyQuizPassed(userId, quiz.lessonId, scorePct);
+      }
     }
 
     const totalAttempts = await this.quizAttemptRepository.countByQuizAndEnrollment(
@@ -255,7 +260,7 @@ export class QuizService {
       kind: "quiz_passed",
       payload: {
         type: "text",
-        text: `You passed "${lessonTitle ?? "the quiz"}" with a score of ${String(scorePct)}%!`,
+        text: `🎉 You passed "${lessonTitle ?? "the quiz"}" with a score of ${String(scorePct)}%!`,
       },
     });
   }
