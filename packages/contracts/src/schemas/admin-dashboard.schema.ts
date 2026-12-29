@@ -43,7 +43,11 @@ export const AdminDashboardPartnerRowSchema = z.object({
   instructorName: z.string(),
   courseCount: z.number().int(),
   enrollmentCount: z.number().int(),
+  /// Gross revenue this partner's instructor generated.
   estimatedRevenueKsh: z.number().int(),
+  /// Gross minus what's paid out to this instructor — the platform's own
+  /// retained share from this partner's courses.
+  estimatedNetKsh: z.number().int(),
 });
 
 export type AdminDashboardPartnerRow = z.infer<typeof AdminDashboardPartnerRowSchema>;
@@ -62,6 +66,9 @@ export const AdminDashboardInstructorRowSchema = z.object({
   /// Their commission share of estimatedEarnedKsh, under the current
   /// agreement — null when there's no active agreement to compute from.
   estimatedPayoutKsh: z.number().int().nullable(),
+  /// estimatedEarnedKsh minus estimatedPayoutKsh — the platform's own
+  /// retained share from this instructor's courses.
+  estimatedNetKsh: z.number().int(),
 });
 
 export type AdminDashboardInstructorRow = z.infer<typeof AdminDashboardInstructorRowSchema>;
@@ -78,9 +85,20 @@ export const AdminDashboardCourseRowSchema = z.object({
 
 export type AdminDashboardCourseRow = z.infer<typeof AdminDashboardCourseRowSchema>;
 
+/// Trailing/rolling windows, not disjoint buckets — "1 year" includes
+/// everything "1 month" does, same as how these periods read colloquially.
+export const AdminDashboardIncomeWindowSchema = z.object({
+  label: z.enum(["Today", "This week", "This month", "3 months", "6 months", "1 year"]),
+  grossKsh: z.number().int(),
+  netKsh: z.number().int(),
+});
+
+export type AdminDashboardIncomeWindow = z.infer<typeof AdminDashboardIncomeWindowSchema>;
+
 export const AdminDashboardResponseSchema = z.object({
   stats: AdminDashboardStatsSchema,
   funnel: AdminDashboardFunnelSchema,
+  incomeWindows: z.array(AdminDashboardIncomeWindowSchema),
   partnerRows: z.array(AdminDashboardPartnerRowSchema),
   instructorRows: z.array(AdminDashboardInstructorRowSchema),
   courseRows: z.array(AdminDashboardCourseRowSchema),

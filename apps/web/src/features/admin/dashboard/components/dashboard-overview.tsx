@@ -67,7 +67,7 @@ const DATA_HEALTH_CHECKS = [
 ] as const;
 
 export function AdminDashboardOverview({ dashboard }: { dashboard: AdminDashboardResponse }) {
-  const { stats, funnel, partnerRows, instructorRows, courseRows } = dashboard;
+  const { stats, funnel, incomeWindows, partnerRows, instructorRows, courseRows } = dashboard;
   const funnelMax = Math.max(funnel.enrolled, 1);
   const funnelStages: { label: string; value: number }[] = [
     { label: "Enrolled", value: funnel.enrolled },
@@ -120,6 +120,35 @@ export function AdminDashboardOverview({ dashboard }: { dashboard: AdminDashboar
       <div className="admin-panel">
         <div className="dashboard-section-title">
           <div>
+            <span className="eyebrow">CENTOP</span>
+            <h2>Gross and net income over time.</h2>
+          </div>
+        </div>
+        <div className="admin-table-wrap">
+          <table className="admin-table">
+            <thead>
+              <tr>
+                <th>Period</th>
+                <th>Gross (est.)</th>
+                <th>Net (est.)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {incomeWindows.map((window) => (
+                <tr key={window.label}>
+                  <td>{window.label}</td>
+                  <td>{formatKsh(window.grossKsh)}</td>
+                  <td>{formatKsh(window.netKsh)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div className="admin-panel">
+        <div className="dashboard-section-title">
+          <div>
             <span className="eyebrow">By partner</span>
             <h2>Partners and their instructors.</h2>
           </div>
@@ -135,7 +164,8 @@ export function AdminDashboardOverview({ dashboard }: { dashboard: AdminDashboar
                   <th>Instructor</th>
                   <th>Courses</th>
                   <th>Enrolments</th>
-                  <th>Est. revenue</th>
+                  <th>Gross (est.)</th>
+                  <th>Net (est.)</th>
                 </tr>
               </thead>
               <tbody>
@@ -146,6 +176,7 @@ export function AdminDashboardOverview({ dashboard }: { dashboard: AdminDashboar
                     <td>{row.courseCount}</td>
                     <td>{row.enrollmentCount}</td>
                     <td>{formatKsh(row.estimatedRevenueKsh)}</td>
+                    <td>{formatKsh(row.estimatedNetKsh)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -173,6 +204,7 @@ export function AdminDashboardOverview({ dashboard }: { dashboard: AdminDashboar
                 <th>Enrolments</th>
                 <th>Earned (est.)</th>
                 <th>To disburse (est.)</th>
+                <th>Net to CENTOP (est.)</th>
               </tr>
             </thead>
             <tbody>
@@ -196,6 +228,7 @@ export function AdminDashboardOverview({ dashboard }: { dashboard: AdminDashboar
                   <td>
                     {row.estimatedPayoutKsh === null ? "—" : formatKsh(row.estimatedPayoutKsh)}
                   </td>
+                  <td>{formatKsh(row.estimatedNetKsh)}</td>
                 </tr>
               ))}
             </tbody>

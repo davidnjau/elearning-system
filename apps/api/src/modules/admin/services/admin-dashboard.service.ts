@@ -1,8 +1,9 @@
-import type { AdminDashboardResponse } from "@centop/contracts";
+import type { AdminDashboardIncomeWindow, AdminDashboardResponse } from "@centop/contracts";
 import { Injectable } from "@nestjs/common";
 
 import {
   AdminDashboardRepository,
+  type DashboardCourseRow,
   type DashboardEnrollmentRow,
   type DashboardInstructorRow,
 } from "../repositories/admin-dashboard.repository.js";
@@ -17,6 +18,39 @@ function affiliationLabel(instructor: DashboardInstructorRow): string {
   if (instructor.affiliationType === "PARTNER") return instructor.partnerName ?? "Partner";
   if (instructor.affiliationType === "CENTAFRIQUE") return "Centafrique in-house";
   return "Individual";
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const INCOME_WINDOWS: { label: AdminDashboardIncomeWindow["label"]; days: number }[] = [
+  { label: "Today", days: 1 },
+  { label: "This week", days: 7 },
+  { label: "This month", days: 30 },
+  { label: "3 months", days: 90 },
+  { label: "6 months", days: 180 },
+  { label: "1 year", days: 365 },
+];
+
+/// Gross = list price summed over the given enrollments. Net = gross minus
+/// what's owed to each enrollment's course's instructor under their current
+/// commission rate — the platform's own retained share, same definition as
+/// the finance dashboard's netIncomeMinor.
+function computeGrossNetMinor(
+  enrollments: DashboardEnrollmentRow[],
+  courseById: Map<string, DashboardCourseRow>,
+  instructorByUserId: Map<string, DashboardInstructorRow>,
+): { grossMinor: number; netMinor: number } {
+  let grossMinor = 0;
+  let payoutsMinor = 0;
+  for (const enrollment of enrollments) {
+    const course = courseById.get(enrollment.courseId);
+    if (!course) continue;
+    grossMinor += course.priceMinor;
+    const instructor = instructorByUserId.get(course.instructorUserId);
+    if (instructor?.commissionBps != null) {
+      payoutsMinor += Math.round((course.priceMinor * instructor.commissionBps) / 10000);
+    }
+  }
+  return { grossMinor, netMinor: grossMinor - payoutsMinor };
 }
 
 @Injectable()
@@ -115,28 +149,32 @@ export class AdminDashboardService {
     const partnerRows = instructorRows
       .filter((instructor) => instructor.affiliationType === "PARTNER" && instructor.partnerId)
       .map((instructor) => {
-        const revenueKsh = enrollmentRows
-          .filter(
-            (enrollment) =>
-              courseById.get(enrollment.courseId)?.instructorUserId === instructor.userId,
-          )
-          .reduce(
-            (sum, enrollment) =>
-              sum + Math.round((courseById.get(enrollment.courseId)?.priceMinor ?? 0) / 100),
-            0,
-          );
+        const theirEnrollments = enrollmentRows.filter(
+          (enrollment) =>
+            courseById.get(enrollment.courseId)?.instructorUserId === instructor.userId,
+        );
+        const { grossMinor, netMinor } = computeGrossNetMinor(
+          theirEnrollments,
+          courseById,
+          instructorByUserId,
+        );
         return {
           partnerId: instructor.partnerId ?? "",
           partnerName: instructor.partnerName ?? "",
           instructorName: instructor.name,
           courseCount: courseCountByInstructor.get(instructor.userId) ?? 0,
           enrollmentCount: enrollmentCountByInstructor.get(instructor.userId) ?? 0,
-          estimatedRevenueKsh: revenueKsh,
+          estimatedRevenueKsh: Math.round(grossMinor / 100),
+          estimatedNetKsh: Math.round(netMinor / 100),
         };
       });
 
     const instructorTableRows = instructorRows.map((instructor) => {
       const earnedMinor = revenueMinorByInstructor.get(instructor.userId) ?? 0;
+      const payoutMinor =
+        instructor.commissionBps == null
+          ? 0
+          : Math.round((earnedMinor * instructor.commissionBps) / 10000);
       return {
         userId: instructor.userId,
         name: instructor.name,
@@ -146,11 +184,22 @@ export class AdminDashboardService {
         courseCount: courseCountByInstructor.get(instructor.userId) ?? 0,
         enrollmentCount: enrollmentCountByInstructor.get(instructor.userId) ?? 0,
         estimatedEarnedKsh: Math.round(earnedMinor / 100),
-        estimatedPayoutKsh:
-          instructor.commissionBps == null
-            ? null
-            : Math.round((earnedMinor * instructor.commissionBps) / 1000000),
+        estimatedPayoutKsh: instructor.commissionBps == null ? null : Math.round(payoutMinor / 100),
+        estimatedNetKsh: Math.round((earnedMinor - payoutMinor) / 100),
       };
+    });
+
+    const incomeWindows: AdminDashboardIncomeWindow[] = INCOME_WINDOWS.map(({ label, days }) => {
+      const cutoff = new Date(Date.now() - days * DAY_MS);
+      const windowEnrollments = enrollmentRows.filter(
+        (enrollment) => enrollment.enrolledAt >= cutoff,
+      );
+      const { grossMinor, netMinor } = computeGrossNetMinor(
+        windowEnrollments,
+        courseById,
+        instructorByUserId,
+      );
+      return { label, grossKsh: Math.round(grossMinor / 100), netKsh: Math.round(netMinor / 100) };
     });
 
     const courseTableRows = courseRows.map(
@@ -215,6 +264,7 @@ export class AdminDashboardService {
         completed: completedEnrollmentCount,
         certificate: enrollmentRows.filter((enrollment) => enrollment.certificateIssuedAt).length,
       },
+      incomeWindows,
       partnerRows,
       instructorRows: instructorTableRows,
       courseRows: courseTableRows,

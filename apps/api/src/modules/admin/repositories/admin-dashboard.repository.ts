@@ -27,6 +27,7 @@ export interface DashboardCourseRow {
 export interface DashboardEnrollmentRow {
   userId: string;
   courseId: string;
+  enrolledAt: Date;
   certificateIssuedAt: Date | null;
 }
 
@@ -100,7 +101,7 @@ export class AdminDashboardRepository {
 
   getEnrollmentRows(): Promise<DashboardEnrollmentRow[]> {
     return this.prisma.enrollment.findMany({
-      select: { userId: true, courseId: true, certificateIssuedAt: true },
+      select: { userId: true, courseId: true, enrolledAt: true, certificateIssuedAt: true },
     });
   }
 
