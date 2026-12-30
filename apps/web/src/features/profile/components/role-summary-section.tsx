@@ -36,9 +36,13 @@ export function RoleSummarySection({
             <button
               key={role}
               type="button"
-              className={`approval-status approval-role-chip${
-                activeRole === role ? "approval-status-approved" : ""
-              }`}
+              className={[
+                "approval-status",
+                "approval-role-chip",
+                activeRole === role && "approval-status-approved",
+              ]
+                .filter(Boolean)
+                .join(" ")}
               onClick={() => {
                 setActiveRole(role);
               }}
