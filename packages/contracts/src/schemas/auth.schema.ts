@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 export const UserRoleTypeSchema = z.enum(["LEARNER", "INSTRUCTOR", "ADMIN"]);
+export type UserRoleType = z.infer<typeof UserRoleTypeSchema>;
 
 export const RegisterRequestSchema = z.object({
   name: z.string().min(1),

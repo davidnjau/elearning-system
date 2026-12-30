@@ -26,6 +26,7 @@ import type {
   ForgotPasswordRequest,
   HealthResponse,
   HomeResponse,
+  InstructorAccountSummary,
   InstructorAgreement,
   InstructorProfile,
   InstructorSummary,
@@ -989,6 +990,16 @@ export const fetchMyInstructorAgreement = createServerFn({ method: "GET" }).hand
       throw new Error(`Fetching your agreement failed with status ${String(response.status)}`);
     }
     return (await response.json()) as MyInstructorAgreementResponse;
+  },
+);
+
+export const fetchMyInstructorSummary = createServerFn({ method: "GET" }).handler(
+  async (): Promise<InstructorAccountSummary> => {
+    const response = await fetch(apiUrl("/me/instructor/summary"), { headers: authHeader() });
+    if (!response.ok) {
+      throw new Error(`Fetching your summary failed with status ${String(response.status)}`);
+    }
+    return (await response.json()) as InstructorAccountSummary;
   },
 );
 

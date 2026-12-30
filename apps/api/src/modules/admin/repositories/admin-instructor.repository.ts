@@ -27,12 +27,33 @@ const adminInstructorDetailInclude = {
   agreements: { orderBy: { effectiveFrom: "desc" } },
 } satisfies Prisma.InstructorProfileInclude;
 
+const instructorSummaryInclude = {
+  partner: true,
+  agreements: { where: { effectiveTo: null }, take: 1 },
+  user: {
+    include: {
+      coursesTaught: {
+        where: { status: "PUBLISHED", deletedAt: null },
+        select: {
+          priceMinor: true,
+          isFree: true,
+          _count: { select: { enrollments: true } },
+        },
+      },
+    },
+  },
+} satisfies Prisma.InstructorProfileInclude;
+
 export type AdminInstructorRecord = Prisma.InstructorProfileGetPayload<{
   include: typeof adminInstructorInclude;
 }>;
 
 export type AdminInstructorDetailRecord = Prisma.InstructorProfileGetPayload<{
   include: typeof adminInstructorDetailInclude;
+}>;
+
+export type InstructorSummaryRecord = Prisma.InstructorProfileGetPayload<{
+  include: typeof instructorSummaryInclude;
 }>;
 
 export interface AdminInstructorListFilter {
@@ -79,6 +100,13 @@ export class AdminInstructorRepository {
     return this.prisma.instructorProfile.findUnique({
       where: { userId },
       include: adminInstructorDetailInclude,
+    });
+  }
+
+  findSummaryByUserId(userId: string): Promise<InstructorSummaryRecord | null> {
+    return this.prisma.instructorProfile.findUnique({
+      where: { userId },
+      include: instructorSummaryInclude,
     });
   }
 

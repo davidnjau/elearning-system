@@ -68,14 +68,6 @@ export function ProfileDetailsForm({ user }: { user: MeResponse }) {
         </label>
       </div>
 
-      <div className="approval-roles">
-        {user.roles.map((role) => (
-          <span className="approval-status" key={role}>
-            {role.toLowerCase()}
-          </span>
-        ))}
-      </div>
-
       {updateProfile.isError && (
         <div className="auth-card-error" role="alert">
           {updateProfile.error.message}

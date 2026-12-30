@@ -1,6 +1,7 @@
 import type {
   AdminInstructorDetail,
   AdminInstructorSummary,
+  InstructorAccountSummary,
   InstructorAffiliationType,
   InstructorAgreement as InstructorAgreementDto,
   PayoutFrequency,
@@ -16,6 +17,7 @@ import { resolveCertificateTemplate } from "../domain/certificate-template.domai
 import type {
   AdminInstructorListFilter,
   AdminInstructorRecord,
+  InstructorSummaryRecord,
 } from "../repositories/admin-instructor.repository.js";
 import { AdminInstructorRepository } from "../repositories/admin-instructor.repository.js";
 import { InstructorAgreementRepository } from "../repositories/instructor-agreement.repository.js";
@@ -270,6 +272,35 @@ export class AdminInstructorsService {
     };
   }
 
+  /// An instructor isn't "learning" — their own My Profile summary is
+  /// teaching-shaped (courses/enrolments/earnings) instead of the learner
+  /// dashboard's completion stats.
+  async getMySummary(userId: string): Promise<InstructorAccountSummary> {
+    const profile = await this.adminInstructorRepository.findSummaryByUserId(userId);
+    if (!profile) throw new NotFoundException("Instructor profile not found");
+
+    const commissionBps = profile.agreements[0]?.commissionBps ?? null;
+    let enrollmentCount = 0;
+    let grossMinor = 0;
+    for (const course of profile.user.coursesTaught) {
+      enrollmentCount += course._count.enrollments;
+      if (!course.isFree) {
+        grossMinor += course.priceMinor * course._count.enrollments;
+      }
+    }
+    const netMinor = commissionBps == null ? 0 : Math.round((grossMinor * commissionBps) / 10000);
+
+    return {
+      courseCount: profile.user.coursesTaught.length,
+      enrollmentCount,
+      affiliationLabel: instructorAffiliationLabel(profile),
+      partnerName: profile.partner?.name ?? null,
+      grossKsh: Math.round(grossMinor / 100),
+      netKsh: Math.round(netMinor / 100),
+      isEstimate: true,
+    };
+  }
+
   private async requireProfile(userId: string): Promise<AdminInstructorRecord> {
     const profile = await this.adminInstructorRepository.findByUserId(userId);
     if (!profile) throw new NotFoundException("Instructor not found");
@@ -289,6 +320,12 @@ export class AdminInstructorsService {
       throw new BadRequestException("partnerId must be omitted unless affiliationType is PARTNER");
     }
   }
+}
+
+function instructorAffiliationLabel(profile: InstructorSummaryRecord): string {
+  if (profile.affiliationType === "PARTNER") return profile.partner?.name ?? "Partner";
+  if (profile.affiliationType === "CENTAFRIQUE") return "Centafrique in-house";
+  return "Individual";
 }
 
 function toSummary(record: AdminInstructorRecord): AdminInstructorSummary {

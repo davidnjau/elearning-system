@@ -3,6 +3,7 @@ import {
   AdminInstructorListQuerySchema,
   AdminInstructorSummarySchema,
   CreateAgreementRequestSchema,
+  InstructorAccountSummarySchema,
   InstructorAgreementSchema,
   InviteInstructorRequestSchema,
   MyInstructorAgreementResponseSchema,
@@ -30,3 +31,4 @@ export class InstructorAgreementDto extends createZodDto(InstructorAgreementSche
 export class MyInstructorAgreementResponseDto extends createZodDto(
   MyInstructorAgreementResponseSchema,
 ) {}
+export class InstructorAccountSummaryDto extends createZodDto(InstructorAccountSummarySchema) {}

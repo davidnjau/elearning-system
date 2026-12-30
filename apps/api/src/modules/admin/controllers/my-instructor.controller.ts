@@ -6,7 +6,10 @@ import { Roles } from "../../auth/decorators/roles.decorator.js";
 import { RolesGuard } from "../../auth/guards/roles.guard.js";
 import { SessionGuard } from "../../auth/guards/session.guard.js";
 import type { UserWithRoles } from "../../auth/repositories/user-auth.repository.js";
-import { MyInstructorAgreementResponseDto } from "../dto/admin-instructor.dto.js";
+import {
+  InstructorAccountSummaryDto,
+  MyInstructorAgreementResponseDto,
+} from "../dto/admin-instructor.dto.js";
 import { AdminInstructorsService } from "../services/admin-instructors.service.js";
 
 /// Instructor-facing, own data only — distinct from the ADMIN-gated
@@ -22,5 +25,12 @@ export class MyInstructorController {
   @ApiOkResponse({ type: MyInstructorAgreementResponseDto })
   getMyAgreement(@CurrentUser() user: UserWithRoles): Promise<MyInstructorAgreementResponseDto> {
     return this.adminInstructorsService.getMyAgreement(user.id);
+  }
+
+  @Get("summary")
+  @ApiOperation({ summary: "Get my own courses/enrolments/earnings summary" })
+  @ApiOkResponse({ type: InstructorAccountSummaryDto })
+  getMySummary(@CurrentUser() user: UserWithRoles): Promise<InstructorAccountSummaryDto> {
+    return this.adminInstructorsService.getMySummary(user.id);
   }
 }

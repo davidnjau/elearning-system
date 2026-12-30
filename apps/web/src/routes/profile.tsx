@@ -3,8 +3,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { AppPageFrame } from "../components/app-page-frame.js";
 import { requireSignedIn } from "../features/admin/admin-gate.js";
 import { useMe } from "../features/auth/hooks/use-me.js";
-import { AccountSummaryCard } from "../features/profile/components/account-summary-card.js";
 import { ProfileDetailsForm } from "../features/profile/components/profile-details-form.js";
+import { RoleSummarySection } from "../features/profile/components/role-summary-section.js";
 import {
   accountSummaryQueryOptions,
   useAccountSummary,
@@ -37,7 +37,7 @@ function ProfilePage() {
         </div>
 
         <ProfileDetailsForm user={user} />
-        <AccountSummaryCard summary={summary} />
+        <RoleSummarySection user={user} learnerSummary={summary} />
         <NotificationPreferencesCard />
       </section>
     </AppPageFrame>

@@ -789,6 +789,11 @@
   gap: 8px;
   margin: 16px 0 4px;
 }
+.approval-role-chip {
+  border: none;
+  font-family: inherit;
+  cursor: pointer;
+}
 .approval-request dl {
   margin: 14px 0;
 }
