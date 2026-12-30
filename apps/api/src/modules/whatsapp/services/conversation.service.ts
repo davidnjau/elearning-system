@@ -1,6 +1,7 @@
 import type { LessonType, WhatsAppSession } from "@centop/db";
 import { Injectable } from "@nestjs/common";
 
+import type { UserWithRoles } from "../../auth/repositories/user-auth.repository.js";
 import { UserAuthRepository } from "../../auth/repositories/user-auth.repository.js";
 import { PasswordResetService } from "../../auth/services/password-reset.service.js";
 import { CourseRepository } from "../../catalog/repositories/course.repository.js";
@@ -120,6 +121,9 @@ export class ConversationService {
       await this.continuePayment(msg.chatId, user.id, session, msg.body);
       return;
     }
+    if (session?.flow === "menu" && (await this.tryMenuSelection(msg.chatId, user, msg.body))) {
+      return;
+    }
 
     const intent = detectIntent(msg.body);
 
@@ -140,7 +144,7 @@ export class ConversationService {
       return;
     }
     if (intent.kind === "menu") {
-      await this.reply(msg.chatId, this.menuText());
+      await this.sendMenu(msg.chatId);
       return;
     }
 
@@ -161,7 +165,7 @@ export class ConversationService {
       return;
     }
 
-    await this.reply(msg.chatId, this.menuText());
+    await this.sendMenu(msg.chatId);
   }
 
   private async handleUnlinked(chatId: string, phone: string, body: string): Promise<void> {
@@ -506,7 +510,7 @@ export class ConversationService {
     const trimmed = body.trim();
     if (EXIT_LEARN_RE.test(trimmed)) {
       await this.sessionRepository.clear(chatId);
-      await this.reply(chatId, this.menuText());
+      await this.sendMenu(chatId);
       return;
     }
 
@@ -547,7 +551,7 @@ export class ConversationService {
     }
 
     await this.sessionRepository.clear(chatId);
-    await this.reply(chatId, this.menuText());
+    await this.sendMenu(chatId);
   }
 
   private async presentNextLesson(
@@ -684,7 +688,7 @@ export class ConversationService {
     const question = context.questions[context.index];
     if (!question) {
       await this.sessionRepository.clear(chatId);
-      await this.reply(chatId, this.menuText());
+      await this.sendMenu(chatId);
       return;
     }
 
@@ -761,16 +765,65 @@ export class ConversationService {
     }
   }
 
-  // --------------------------------------------------------------------
+  // ---- Menu ----------------------------------------------------------
+
+  /// Sends the menu and remembers that it was just shown, so the very next
+  /// message gets one extra chance to be read as a bare 1-5 selection (see
+  /// tryMenuSelection) before falling back to normal intent detection.
+  private async sendMenu(chatId: string): Promise<void> {
+    await this.sessionRepository.upsert(chatId, { flow: "menu", state: null, context: {} });
+    await this.reply(chatId, this.menuText());
+  }
+
+  /// Returns true if `body` was a 1-5 menu selection and has already been
+  /// handled — the caller falls back to normal intent detection otherwise,
+  /// so typing the word itself (e.g. "courses") always still works too.
+  private async tryMenuSelection(
+    chatId: string,
+    user: UserWithRoles,
+    body: string,
+  ): Promise<boolean> {
+    const trimmed = body.trim();
+    if (!/^[1-5]$/.test(trimmed)) return false;
+
+    if (trimmed === "1") {
+      await this.sendCourseList(chatId);
+    } else if (trimmed === "2") {
+      await this.sessionRepository.clear(chatId);
+      await this.sendProgress(chatId, user.id);
+    } else if (trimmed === "3") {
+      await this.startLearning(chatId, user.id);
+    } else if (trimmed === "4") {
+      await this.sessionRepository.clear(chatId);
+      await this.reply(
+        chatId,
+        '📝 To enrol, first reply "courses" to see what\'s available, then reply with the course number.',
+      );
+    } else {
+      // "5" — STOP/START is a toggle, so flip whichever state they're in.
+      await this.sessionRepository.clear(chatId);
+      const optingIn = !user.whatsappOptedInAt;
+      await this.userAuthRepository.setWhatsAppOptIn(user.id, optingIn);
+      await this.reply(
+        chatId,
+        optingIn
+          ? "🔔 You're subscribed again. Reply STOP any time to unsubscribe."
+          : "🔕 You've been unsubscribed from reminders and offers. Reply START to subscribe again.",
+      );
+    }
+    return true;
+  }
 
   private menuText(): string {
     return (
-      "👋 Here's what I can help with:\n" +
-      '• "courses" — browse what\'s available\n' +
-      '• "progress" — see how you\'re doing\n' +
-      '• "learn" — study a course right here in chat\n' +
-      '• "enrol N" — enrol in course number N\n' +
-      "• STOP / START — unsubscribe or resubscribe to reminders"
+      "🎓 Welcome to CENTOP Academy!\n\n" +
+      "Here's what I can help with:\n" +
+      '1️⃣ 📚 "courses" — browse what\'s available\n' +
+      '2️⃣ 📈 "progress" — see how you\'re doing\n' +
+      '3️⃣ 🧠 "learn" — study a course right here in chat\n' +
+      '4️⃣ 📝 "enrol N" — enrol in course number N\n' +
+      "5️⃣ 🔔 STOP / START — unsubscribe or resubscribe to reminders\n\n" +
+      "Reply with a number or the word in quotes."
     );
   }
 
