@@ -43,14 +43,14 @@ function RejectDialog({
           {claim?.learnerName} · {claim?.courseTitle} · {claim ? formatKsh(claim.amountKsh) : ""}
         </p>
         <label className="builder-field">
-          Note to learner <span className="builder-optional">Optional</span>
+          Reason for the learner <span className="builder-optional">Required</span>
           <Textarea
             rows={3}
             value={note}
             onChange={(event) => {
               setNote(event.target.value);
             }}
-            placeholder="Why wasn't this payment approved?"
+            placeholder="Why wasn't this payment approved? (sent to the learner over WhatsApp)"
           />
         </label>
         <DialogFooter>
@@ -59,8 +59,9 @@ function RejectDialog({
           </Button>
           <Button
             variant="destructive"
+            disabled={!note.trim()}
             onClick={() => {
-              onConfirm(note);
+              onConfirm(note.trim());
               setNote("");
             }}
           >

@@ -50,3 +50,10 @@ export const DecidePaymentClaimRequestSchema = z.object({
   note: z.string().max(500).optional(),
 });
 export type DecidePaymentClaimRequest = z.infer<typeof DecidePaymentClaimRequestSchema>;
+
+/// Rejection always carries a reason — unlike approval, where "approved" is
+/// self-explanatory, a learner must know what to fix before trying again.
+export const RejectPaymentClaimRequestSchema = z.object({
+  note: z.string().min(1, "A reason is required").max(500),
+});
+export type RejectPaymentClaimRequest = z.infer<typeof RejectPaymentClaimRequestSchema>;

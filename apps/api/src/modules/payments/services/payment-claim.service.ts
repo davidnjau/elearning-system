@@ -141,7 +141,7 @@ export class PaymentClaimService {
     );
   }
 
-  async reject(id: string, adminUserId: string, note: string | undefined): Promise<void> {
+  async reject(id: string, adminUserId: string, note: string): Promise<void> {
     const before = await this.claimRepository.findById(id);
     if (!before) throw new NotFoundException(`Payment claim "${id}" not found`);
     if (before.status !== "PENDING") {
@@ -151,7 +151,7 @@ export class PaymentClaimService {
     await this.claimRepository.decide(id, "REJECTED", adminUserId, note);
     await this.notify(
       before,
-      `😕 Your payment for "${before.course.title}" couldn't be verified${note ? ` (${note})` : ""} — check the account number and M-Pesa reference, then try again.`,
+      `😕 Your payment for "${before.course.title}" wasn't approved: ${note}\n\nCheck the account number and M-Pesa reference, then try again.`,
     );
   }
 

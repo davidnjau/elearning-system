@@ -9,6 +9,7 @@ import type { UserWithRoles } from "../../auth/repositories/user-auth.repository
 import {
   AdminPaymentClaimListResponseDto,
   DecidePaymentClaimRequestDto,
+  RejectPaymentClaimRequestDto,
 } from "../dto/payment.dto.js";
 import { PaymentClaimService } from "../services/payment-claim.service.js";
 
@@ -37,10 +38,10 @@ export class AdminPaymentClaimsController {
   }
 
   @Post(":id/reject")
-  @ApiOperation({ summary: "Reject a payment claim" })
+  @ApiOperation({ summary: "Reject a payment claim — a reason is required" })
   async reject(
     @Param("id") id: string,
-    @Body() body: DecidePaymentClaimRequestDto,
+    @Body() body: RejectPaymentClaimRequestDto,
     @CurrentUser() user: UserWithRoles,
   ): Promise<{ decided: true }> {
     await this.paymentClaimService.reject(id, user.id, body.note);
