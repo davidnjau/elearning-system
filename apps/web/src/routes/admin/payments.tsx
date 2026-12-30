@@ -6,7 +6,7 @@ import { adminPaymentClaimsQueryOptions } from "../../features/admin/payments/ho
 export const Route = createFileRoute("/admin/payments")({
   loader: ({ context }) => {
     if (context.user?.roles.includes("ADMIN")) {
-      return context.queryClient.query(adminPaymentClaimsQueryOptions);
+      return context.queryClient.query(adminPaymentClaimsQueryOptions({ status: "PENDING" }));
     }
     return undefined;
   },
@@ -20,7 +20,7 @@ function AdminPaymentsPage() {
       <div className="dashboard-title-row">
         <div>
           <span className="eyebrow">Admin</span>
-          <h1>Pending payments.</h1>
+          <h1>Payments.</h1>
           <p>
             Manual M-Pesa paybill claims — no payment gateway is connected yet, so every paid
             enrollment is confirmed here before the course is granted.

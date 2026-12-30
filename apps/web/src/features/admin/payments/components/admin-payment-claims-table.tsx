@@ -1,4 +1,4 @@
-import type { AdminPaymentClaim } from "@centop/contracts";
+import type { AdminPaymentClaim, PaymentClaimStatus } from "@centop/contracts";
 import {
   Button,
   Dialog,
@@ -8,7 +8,7 @@ import {
   DialogTitle,
   Textarea,
 } from "@centop/ui";
-import { CheckCircle2 } from "lucide-react";
+import { CheckCircle2, Search } from "lucide-react";
 import { useState } from "react";
 
 import { useAdminPaymentClaims, useDecidePaymentClaim } from "../hooks/use-admin-payment-claims.js";
@@ -16,6 +16,18 @@ import { useAdminPaymentClaims, useDecidePaymentClaim } from "../hooks/use-admin
 function formatKsh(amount: number): string {
   return `KSh ${amount.toLocaleString("en-KE")}`;
 }
+
+function statusLabel(claim: AdminPaymentClaim): string {
+  if (claim.status === "PENDING")
+    return claim.mpesaReference ? "awaiting review" : "awaiting payment";
+  return claim.status.toLowerCase();
+}
+
+const TABS: { value: PaymentClaimStatus; label: string }[] = [
+  { value: "PENDING", label: "Waiting Review" },
+  { value: "APPROVED", label: "Approved" },
+  { value: "REJECTED", label: "Rejected" },
+];
 
 function RejectDialog({
   claim,
@@ -74,30 +86,82 @@ function RejectDialog({
 }
 
 export function AdminPaymentClaimsTable() {
-  const { data } = useAdminPaymentClaims();
+  const [status, setStatus] = useState<PaymentClaimStatus>("PENDING");
+  const [searchInput, setSearchInput] = useState("");
+  const [search, setSearch] = useState("");
+  const { data, isFetching } = useAdminPaymentClaims({ status, search: search || undefined });
   const decide = useDecidePaymentClaim();
   const [rejectingId, setRejectingId] = useState<string | null>(null);
-  const rejecting = data.claims.find((claim) => claim.id === rejectingId);
+  const rejecting = data?.claims.find((claim) => claim.id === rejectingId);
 
   return (
     <div className="admin-panel">
       <div className="dashboard-section-title">
         <div>
           <span className="eyebrow">Manual M-Pesa payments</span>
-          <h2>{data.pendingCount} awaiting review.</h2>
+          <h2>{data?.pendingCount ?? 0} awaiting review.</h2>
         </div>
       </div>
 
-      {data.claims.length === 0 ? (
+      <div className="approval-filter-tabs" role="tablist" aria-label="Filter by status">
+        {TABS.map((tab) => (
+          <button
+            key={tab.value}
+            type="button"
+            role="tab"
+            aria-selected={status === tab.value}
+            className={status === tab.value ? "is-active" : undefined}
+            onClick={() => {
+              setStatus(tab.value);
+            }}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="admin-search-field">
+        <label className="builder-field">
+          Search by M-Pesa reference
+          <div className="admin-field-row">
+            <input
+              value={searchInput}
+              onChange={(event) => {
+                setSearchInput(event.target.value);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") setSearch(searchInput.trim());
+              }}
+              placeholder="e.g. QFT1ABCD23"
+            />
+            <Button
+              variant="outline"
+              onClick={() => {
+                setSearch(searchInput.trim());
+              }}
+            >
+              <Search size={14} /> Search
+            </Button>
+          </div>
+        </label>
+      </div>
+
+      {!data || data.claims.length === 0 ? (
         <div className="approval-empty-state">
           <CheckCircle2 size={32} />
-          <strong>No pending payments</strong>
+          <strong>
+            {search
+              ? "No matching payments"
+              : `No ${(TABS.find((tab) => tab.value === status)?.label ?? "").toLowerCase()} payments`}
+          </strong>
           <p className="feature-note">
-            Learner payment claims for paid courses will appear here once submitted.
+            {search
+              ? "Try a different reference, or clear the search."
+              : "Learner payment claims for paid courses will appear here once submitted."}
           </p>
         </div>
       ) : (
-        <div className="admin-table-wrap">
+        <div className="admin-table-wrap" aria-busy={isFetching}>
           <table className="admin-table">
             <thead>
               <tr>
@@ -108,7 +172,8 @@ export function AdminPaymentClaimsTable() {
                 <th>M-Pesa reference</th>
                 <th>Date</th>
                 <th>Status</th>
-                <th>Actions</th>
+                <th>Remark</th>
+                {status === "PENDING" && <th>Actions</th>}
               </tr>
             </thead>
             <tbody>
@@ -119,35 +184,40 @@ export function AdminPaymentClaimsTable() {
                   <td>{claim.accountNumber}</td>
                   <td>{formatKsh(claim.amountKsh)}</td>
                   <td>{claim.mpesaReference ?? "—"}</td>
-                  <td>{new Date(claim.submittedAt ?? claim.createdAt).toLocaleDateString()}</td>
                   <td>
-                    <span className="approval-status">
-                      {claim.mpesaReference ? "awaiting review" : "awaiting payment"}
-                    </span>
+                    {new Date(
+                      claim.decidedAt ?? claim.submittedAt ?? claim.createdAt,
+                    ).toLocaleDateString()}
                   </td>
                   <td>
-                    <div className="approval-actions">
-                      <Button
-                        size="sm"
-                        disabled={!claim.mpesaReference || decide.isPending}
-                        onClick={() => {
-                          decide.mutate({ id: claim.id, decision: "approve" });
-                        }}
-                      >
-                        Approve
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={decide.isPending}
-                        onClick={() => {
-                          setRejectingId(claim.id);
-                        }}
-                      >
-                        Reject
-                      </Button>
-                    </div>
+                    <span className="approval-status">{statusLabel(claim)}</span>
                   </td>
+                  <td>{claim.decisionNote ?? "—"}</td>
+                  {status === "PENDING" && (
+                    <td>
+                      <div className="approval-actions">
+                        <Button
+                          size="sm"
+                          disabled={!claim.mpesaReference || decide.isPending}
+                          onClick={() => {
+                            decide.mutate({ id: claim.id, decision: "approve" });
+                          }}
+                        >
+                          Approve
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={decide.isPending}
+                          onClick={() => {
+                            setRejectingId(claim.id);
+                          }}
+                        >
+                          Reject
+                        </Button>
+                      </div>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>

@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 
+import type { PaymentClaimStatus } from "@centop/contracts";
 import type { Prisma } from "@centop/db";
 import { Injectable } from "@nestjs/common";
 
@@ -58,11 +59,22 @@ export class PaymentClaimRepository {
     });
   }
 
-  findPendingForAdmin(): Promise<PaymentClaimWithDetail[]> {
+  /// Status-tabbed admin list — PENDING sorts newest-first (what still
+  /// needs attention), APPROVED/REJECTED sort by decision time (most
+  /// recently resolved first), matching how each tab is actually scanned.
+  findForAdmin(filter: {
+    status: PaymentClaimStatus;
+    search?: string;
+  }): Promise<PaymentClaimWithDetail[]> {
     return this.prisma.paymentClaim.findMany({
-      where: { status: "PENDING" },
+      where: {
+        status: filter.status,
+        mpesaReference: filter.search
+          ? { contains: filter.search, mode: "insensitive" }
+          : undefined,
+      },
       include: claimWithDetailInclude,
-      orderBy: { createdAt: "desc" },
+      orderBy: filter.status === "PENDING" ? { createdAt: "desc" } : { decidedAt: "desc" },
     });
   }
 

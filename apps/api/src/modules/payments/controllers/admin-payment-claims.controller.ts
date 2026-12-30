@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, Param, Post, Query, UseGuards } from "@nestjs/common";
 import { ApiOkResponse, ApiOperation } from "@nestjs/swagger";
 
 import { CurrentUser } from "../../auth/decorators/current-user.decorator.js";
@@ -7,6 +7,7 @@ import { RolesGuard } from "../../auth/guards/roles.guard.js";
 import { SessionGuard } from "../../auth/guards/session.guard.js";
 import type { UserWithRoles } from "../../auth/repositories/user-auth.repository.js";
 import {
+  AdminPaymentClaimListQueryDto,
   AdminPaymentClaimListResponseDto,
   DecidePaymentClaimRequestDto,
   RejectPaymentClaimRequestDto,
@@ -20,10 +21,10 @@ export class AdminPaymentClaimsController {
   constructor(private readonly paymentClaimService: PaymentClaimService) {}
 
   @Get()
-  @ApiOperation({ summary: "List pending manual M-Pesa payment claims" })
+  @ApiOperation({ summary: "List manual M-Pesa payment claims, filtered by status" })
   @ApiOkResponse({ type: AdminPaymentClaimListResponseDto })
-  list(): Promise<AdminPaymentClaimListResponseDto> {
-    return this.paymentClaimService.listPendingForAdmin();
+  list(@Query() query: AdminPaymentClaimListQueryDto): Promise<AdminPaymentClaimListResponseDto> {
+    return this.paymentClaimService.listForAdmin(query);
   }
 
   @Post(":id/approve")

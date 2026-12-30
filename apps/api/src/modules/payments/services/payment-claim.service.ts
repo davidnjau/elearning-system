@@ -1,4 +1,8 @@
-import type { AdminPaymentClaimListResponse, PaymentInstructions } from "@centop/contracts";
+import type {
+  AdminPaymentClaimListQuery,
+  AdminPaymentClaimListResponse,
+  PaymentInstructions,
+} from "@centop/contracts";
 import {
   BadRequestException,
   ConflictException,
@@ -102,8 +106,8 @@ export class PaymentClaimService {
     return toInstructions(updated, settings.mpesaPaybillNumber);
   }
 
-  async listPendingForAdmin(): Promise<AdminPaymentClaimListResponse> {
-    const claims = await this.claimRepository.findPendingForAdmin();
+  async listForAdmin(filter: AdminPaymentClaimListQuery): Promise<AdminPaymentClaimListResponse> {
+    const claims = await this.claimRepository.findForAdmin(filter);
     return {
       claims: claims.map((claim) => ({
         id: claim.id,

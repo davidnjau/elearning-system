@@ -1,4 +1,5 @@
 import {
+  AdminPaymentClaimListQuerySchema,
   AdminPaymentClaimListResponseSchema,
   DecidePaymentClaimRequestSchema,
   PaymentInstructionsSchema,
@@ -14,5 +15,6 @@ export class SubmitMpesaReferenceRequestDto extends createZodDto(
 export class AdminPaymentClaimListResponseDto extends createZodDto(
   AdminPaymentClaimListResponseSchema,
 ) {}
+export class AdminPaymentClaimListQueryDto extends createZodDto(AdminPaymentClaimListQuerySchema) {}
 export class DecidePaymentClaimRequestDto extends createZodDto(DecidePaymentClaimRequestSchema) {}
 export class RejectPaymentClaimRequestDto extends createZodDto(RejectPaymentClaimRequestSchema) {}

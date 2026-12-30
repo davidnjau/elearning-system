@@ -1,14 +1,17 @@
-import { queryOptions, useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import type { AdminPaymentClaimListQuery } from "@centop/contracts";
+import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { decidePaymentClaim, fetchAdminPaymentClaims } from "../../../../lib/api-client.js";
 
-export const adminPaymentClaimsQueryOptions = queryOptions({
-  queryKey: ["admin", "payment-claims"],
-  queryFn: () => fetchAdminPaymentClaims(),
-});
+export function adminPaymentClaimsQueryOptions(filter: AdminPaymentClaimListQuery) {
+  return queryOptions({
+    queryKey: ["admin", "payment-claims", filter.status, filter.search ?? ""],
+    queryFn: () => fetchAdminPaymentClaims({ data: filter }),
+  });
+}
 
-export function useAdminPaymentClaims() {
-  return useSuspenseQuery(adminPaymentClaimsQueryOptions);
+export function useAdminPaymentClaims(filter: AdminPaymentClaimListQuery) {
+  return useQuery(adminPaymentClaimsQueryOptions(filter));
 }
 
 export function useDecidePaymentClaim() {
@@ -17,7 +20,9 @@ export function useDecidePaymentClaim() {
     mutationFn: (input: { id: string; decision: "approve" | "reject"; note?: string }) =>
       decidePaymentClaim({ data: input }),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: adminPaymentClaimsQueryOptions.queryKey });
+      // Approving/rejecting moves a claim between tabs — invalidate every
+      // status/search variant, not just the one currently being viewed.
+      void queryClient.invalidateQueries({ queryKey: ["admin", "payment-claims"] });
     },
   });
 }

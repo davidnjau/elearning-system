@@ -11,6 +11,7 @@ import type {
   AdminLearnerDetail,
   AdminLearnerListQuery,
   AdminLearnerSummary,
+  AdminPaymentClaimListQuery,
   AdminPaymentClaimListResponse,
   ApprovalsInboxResponse,
   AuthSessionResponse,
@@ -668,15 +669,22 @@ export const bulkApproveUnlock = createServerFn({ method: "POST" })
     return (await response.json()) as { approved: number };
   });
 
-export const fetchAdminPaymentClaims = createServerFn({ method: "GET" }).handler(
-  async (): Promise<AdminPaymentClaimListResponse> => {
-    const response = await fetch(apiUrl("/admin/payment-claims"), { headers: authHeader() });
+export const fetchAdminPaymentClaims = createServerFn({ method: "GET" })
+  .validator((query: AdminPaymentClaimListQuery) => query)
+  .handler(async ({ data }): Promise<AdminPaymentClaimListResponse> => {
+    const params = new URLSearchParams();
+    const entries = Object.entries(data) as [string, string | undefined][];
+    for (const [key, value] of entries) {
+      if (value !== undefined) params.set(key, value);
+    }
+    const response = await fetch(apiUrl(`/admin/payment-claims?${params.toString()}`), {
+      headers: authHeader(),
+    });
     if (!response.ok) {
       throw new Error(`Fetching payment claims failed with status ${String(response.status)}`);
     }
     return (await response.json()) as AdminPaymentClaimListResponse;
-  },
-);
+  });
 
 export const decidePaymentClaim = createServerFn({ method: "POST" })
   .validator((input: { id: string; decision: "approve" | "reject"; note?: string }) => input)

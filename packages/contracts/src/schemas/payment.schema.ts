@@ -42,9 +42,19 @@ export type AdminPaymentClaim = z.infer<typeof AdminPaymentClaimSchema>;
 
 export const AdminPaymentClaimListResponseSchema = z.object({
   claims: z.array(AdminPaymentClaimSchema),
+  /// Always the global "awaiting review" count (reference submitted, not
+  /// yet decided) regardless of which status tab is being viewed — drives
+  /// the "Waiting Review" tab's badge.
   pendingCount: z.number().int(),
 });
 export type AdminPaymentClaimListResponse = z.infer<typeof AdminPaymentClaimListResponseSchema>;
+
+export const AdminPaymentClaimListQuerySchema = z.object({
+  status: PaymentClaimStatusSchema.default("PENDING"),
+  /// Matches against the M-Pesa reference, case-insensitive substring.
+  search: z.string().optional(),
+});
+export type AdminPaymentClaimListQuery = z.infer<typeof AdminPaymentClaimListQuerySchema>;
 
 export const DecidePaymentClaimRequestSchema = z.object({
   note: z.string().max(500).optional(),
