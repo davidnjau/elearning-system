@@ -11,6 +11,7 @@ export * from "./schemas/health.schema.js";
 export * from "./schemas/home.schema.js";
 export * from "./schemas/instructor.schema.js";
 export * from "./schemas/newsletter.schema.js";
+export * from "./schemas/payment.schema.js";
 export * from "./schemas/platform.schema.js";
 export * from "./schemas/quiz.schema.js";
 export * from "./schemas/studio.schema.js";

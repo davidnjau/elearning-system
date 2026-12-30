@@ -3,11 +3,13 @@ import { Injectable } from "@nestjs/common";
 
 import { UserAuthRepository } from "../../auth/repositories/user-auth.repository.js";
 import { PasswordResetService } from "../../auth/services/password-reset.service.js";
+import { CourseRepository } from "../../catalog/repositories/course.repository.js";
 import { CatalogService } from "../../catalog/services/catalog.service.js";
 import { EnrollmentService } from "../../learning/services/enrollment.service.js";
 import type { NextLessonResult } from "../../learning/services/progress.service.js";
 import { ProgressService } from "../../learning/services/progress.service.js";
 import { QuizService } from "../../learning/services/quiz.service.js";
+import { PaymentClaimService } from "../../payments/services/payment-claim.service.js";
 import { detectIntent } from "../domain/intent.js";
 import { chatIdToPhone, normalizePhone } from "../domain/phone.js";
 import { WhatsAppSessionRepository } from "../repositories/whatsapp-session.repository.js";
@@ -62,6 +64,10 @@ interface LearnQuizContext {
   answers: Record<string, string[]>;
 }
 
+interface PaymentFlowContext {
+  courseSlug: string;
+}
+
 type LessonForDisplay = Extract<NextLessonResult, { status: "lesson" }>["lesson"];
 
 export interface InboundWhatsAppMessage {
@@ -86,9 +92,11 @@ export class ConversationService {
     private readonly sessionRepository: WhatsAppSessionRepository,
     private readonly accountLinkService: AccountLinkService,
     private readonly catalogService: CatalogService,
+    private readonly courseRepository: CourseRepository,
     private readonly enrollmentService: EnrollmentService,
     private readonly progressService: ProgressService,
     private readonly quizService: QuizService,
+    private readonly paymentClaimService: PaymentClaimService,
     private readonly passwordResetService: PasswordResetService,
     private readonly sendService: WhatsAppSendService,
   ) {}
@@ -106,6 +114,10 @@ export class ConversationService {
     const session = await this.sessionRepository.findByPhone(msg.chatId);
     if (session?.flow === "learn") {
       await this.continueLearning(msg.chatId, user.id, session, msg.body);
+      return;
+    }
+    if (session?.flow === "payment") {
+      await this.continuePayment(msg.chatId, user.id, session, msg.body);
       return;
     }
 
@@ -341,6 +353,20 @@ export class ConversationService {
       return;
     }
 
+    const course = await this.courseRepository.findPublishedBySlug(slug);
+    if (!course) {
+      await this.reply(
+        chatId,
+        "❌ I couldn't find that course. Reply \"courses\" to see what's available.",
+      );
+      return;
+    }
+
+    if (!course.isFree) {
+      await this.startPaymentClaim(chatId, userId, slug);
+      return;
+    }
+
     try {
       const result = await this.enrollmentService.enroll(userId, slug, "whatsapp");
       await this.reply(
@@ -355,6 +381,81 @@ export class ConversationService {
         "❌ I couldn't find that course. Reply \"courses\" to see what's available.",
       );
     }
+  }
+
+  // ---- Manual M-Pesa payment via WhatsApp ---------------------------------
+
+  private async startPaymentClaim(chatId: string, userId: string, slug: string): Promise<void> {
+    let instructions;
+    try {
+      instructions = await this.paymentClaimService.getOrCreateClaim(userId, slug);
+    } catch (err) {
+      await this.reply(chatId, `❌ ${(err as Error).message}`);
+      return;
+    }
+
+    await this.sessionRepository.upsert(chatId, {
+      flow: "payment",
+      state: "awaiting_reference",
+      context: { courseSlug: slug } satisfies PaymentFlowContext,
+    });
+    await this.reply(chatId, this.renderPaymentInstructions(instructions));
+  }
+
+  private renderPaymentInstructions(instructions: {
+    courseTitle: string;
+    paybillNumber: string | null;
+    accountNumber: string;
+    amountKsh: number;
+    mpesaReference: string | null;
+  }): string {
+    const header = `💰 *${instructions.courseTitle}* — KSh ${String(instructions.amountKsh)}`;
+    const steps =
+      `Go to M-Pesa > Lipa na M-Pesa > Pay Bill\n` +
+      `Business number: ${instructions.paybillNumber ?? "Not set yet — contact support"}\n` +
+      `Account number: ${instructions.accountNumber}\n` +
+      `Amount: KSh ${String(instructions.amountKsh)}`;
+    const footer = instructions.mpesaReference
+      ? `\n\n✅ Reference on file: ${instructions.mpesaReference} (under review). Reply with a new reference to update it, or "cancel" to stop.`
+      : '\n\nOnce you\'ve paid, reply with your M-Pesa reference (e.g. QFT1ABCD23), or "cancel" to stop.';
+    return `${header}\n\n${steps}${footer}`;
+  }
+
+  private async continuePayment(
+    chatId: string,
+    userId: string,
+    session: Pick<WhatsAppSession, "state" | "context">,
+    body: string,
+  ): Promise<void> {
+    const trimmed = body.trim();
+    if (CANCEL_RE.test(trimmed)) {
+      await this.sessionRepository.clear(chatId);
+      await this.reply(chatId, '🚫 Payment cancelled. Reply "enrol" any time to try again.');
+      return;
+    }
+
+    if (trimmed.length < 3) {
+      await this.reply(
+        chatId,
+        '🤔 That doesn\'t look like a valid M-Pesa reference — reply with your reference code, or "cancel" to stop.',
+      );
+      return;
+    }
+
+    const context = session.context as unknown as PaymentFlowContext;
+    try {
+      await this.paymentClaimService.submitReference(userId, context.courseSlug, trimmed);
+    } catch (err) {
+      await this.sessionRepository.clear(chatId);
+      await this.reply(chatId, `❌ ${(err as Error).message}`);
+      return;
+    }
+
+    await this.sessionRepository.clear(chatId);
+    await this.reply(
+      chatId,
+      "✅ Got it! Your payment is under review — we'll message you here once it's approved.",
+    );
   }
 
   private async resolveCourseRef(chatId: string, courseRef: string): Promise<string | null> {

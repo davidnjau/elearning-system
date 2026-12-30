@@ -1,9 +1,15 @@
+import type { PaymentInstructions } from "@centop/contracts";
 import { Button } from "@centop/ui";
 import { createFileRoute, Link, notFound, redirect } from "@tanstack/react-router";
-import { AlertTriangle, ArrowLeft, CheckCircle2 } from "lucide-react";
+import { AlertTriangle, ArrowLeft, CheckCircle2, Clock3, XCircle } from "lucide-react";
+import { useState } from "react";
 
 import { AppPageFrame } from "../../components/app-page-frame.js";
-import { useConfirmEnrollment } from "../../features/checkout/hooks/use-checkout.js";
+import {
+  useCreatePaymentClaim,
+  usePaymentClaim,
+  useSubmitMpesaReference,
+} from "../../features/checkout/hooks/use-checkout.js";
 import {
   courseDetailQueryOptions,
   useCourseDetail,
@@ -42,7 +48,7 @@ function CheckoutPage() {
   const { slug } = Route.useParams();
   const { data: course } = useCourseDetail(slug);
   const { data: enrolled } = useEnrollmentStatus(slug);
-  const confirmEnrollment = useConfirmEnrollment(slug);
+  const { data: claim, isLoading: claimLoading } = usePaymentClaim(slug);
 
   if (!course) return null;
 
@@ -80,42 +86,154 @@ function CheckoutPage() {
             </dl>
           </section>
           <section className="checkout-payment" aria-live="polite">
-            {enrolled || confirmEnrollment.isSuccess ? (
-              <>
-                <CheckCircle2 size={36} className="text-primary" />
-                <h2>You&apos;re enrolled.</h2>
-                <p>Head to the course player to start learning.</p>
-                <Button asChild>
-                  <Link to="/learn/$slug" params={{ slug }}>
-                    Start learning
-                  </Link>
-                </Button>
-              </>
-            ) : (
-              <>
-                <div className="checkout-outcome" role="status">
-                  <AlertTriangle size={20} />
-                  <strong>Payment not yet connected</strong>
-                  <p>
-                    There&apos;s no real payment gateway wired up yet. Confirming below enrolls you
-                    directly — no charge is made.
-                  </p>
-                </div>
-                <h2>Confirm enrollment · {feeLabel}</h2>
-                <Button
-                  disabled={confirmEnrollment.isPending}
-                  onClick={() => {
-                    confirmEnrollment.mutate();
-                  }}
-                >
-                  {confirmEnrollment.isPending ? "Enrolling…" : `Confirm enrollment · ${feeLabel}`}
-                </Button>
-              </>
+            {enrolled || claim?.status === "APPROVED" ? (
+              <EnrolledPanel slug={slug} />
+            ) : claimLoading ? null : (
+              <PaymentPanel slug={slug} feeLabel={feeLabel} claim={claim ?? null} />
             )}
           </section>
         </div>
       </section>
     </AppPageFrame>
+  );
+}
+
+function EnrolledPanel({ slug }: { slug: string }) {
+  return (
+    <>
+      <CheckCircle2 size={36} className="text-primary" />
+      <h2>You&apos;re enrolled.</h2>
+      <p>Head to the course player to start learning.</p>
+      <Button asChild>
+        <Link to="/learn/$slug" params={{ slug }}>
+          Start learning
+        </Link>
+      </Button>
+    </>
+  );
+}
+
+function PaymentPanel({
+  slug,
+  feeLabel,
+  claim,
+}: {
+  slug: string;
+  feeLabel: string;
+  claim: PaymentInstructions | null;
+}) {
+  const createClaim = useCreatePaymentClaim(slug);
+
+  if (!claim || claim.status === "REJECTED") {
+    return (
+      <>
+        <div className="checkout-outcome" role="status">
+          <AlertTriangle size={20} />
+          <strong>No payment gateway yet — pay by M-Pesa paybill</strong>
+          <p>
+            You&apos;ll get a paybill number, a one-time account number, and the amount to pay. Once
+            paid, come back here and enter your M-Pesa reference — an admin reviews it before
+            you&apos;re enrolled.
+          </p>
+        </div>
+        {claim?.status === "REJECTED" && (
+          <div className="checkout-outcome checkout-outcome-rejected" role="status">
+            <XCircle size={20} />
+            <strong>Your last payment wasn&apos;t approved</strong>
+            {claim.decisionNote && <p>{claim.decisionNote}</p>}
+            <p>Starting over below gives you a fresh account number to pay into.</p>
+          </div>
+        )}
+        {createClaim.isError && (
+          <div className="auth-card-error" role="alert">
+            {createClaim.error.message}
+          </div>
+        )}
+        <h2>
+          {claim?.status === "REJECTED" ? "Try again" : "Pay with M-Pesa"} · {feeLabel}
+        </h2>
+        <Button
+          disabled={createClaim.isPending}
+          onClick={() => {
+            createClaim.mutate();
+          }}
+        >
+          {createClaim.isPending ? "Setting up…" : `Get payment instructions · ${feeLabel}`}
+        </Button>
+      </>
+    );
+  }
+
+  return <ClaimInstructions slug={slug} claim={claim} />;
+}
+
+function ClaimInstructions({ slug, claim }: { slug: string; claim: PaymentInstructions }) {
+  const [reference, setReference] = useState(claim.mpesaReference ?? "");
+  const submitReference = useSubmitMpesaReference(slug);
+  const awaitingReview = Boolean(claim.mpesaReference);
+
+  return (
+    <>
+      <h2>M-Pesa payment instructions</h2>
+      <dl className="checkout-mpesa-instructions">
+        <div>
+          <dt>Paybill number</dt>
+          <dd>{claim.paybillNumber ?? "Not set — contact support"}</dd>
+        </div>
+        <div>
+          <dt>Account number</dt>
+          <dd>{claim.accountNumber}</dd>
+        </div>
+        <div>
+          <dt>Amount</dt>
+          <dd>KSh {claim.amountKsh.toLocaleString("en-KE")}</dd>
+        </div>
+      </dl>
+
+      {awaitingReview ? (
+        <div className="checkout-outcome" role="status">
+          <Clock3 size={20} />
+          <strong>Under review</strong>
+          <p>
+            We&apos;ve got your M-Pesa reference ({claim.mpesaReference}) — an admin will confirm
+            your payment soon. You can update the reference below if you made a mistake.
+          </p>
+        </div>
+      ) : (
+        <p className="feature-note">
+          Once you&apos;ve paid, enter the M-Pesa reference from your confirmation SMS below.
+        </p>
+      )}
+
+      {submitReference.isError && (
+        <div className="auth-card-error" role="alert">
+          {submitReference.error.message}
+        </div>
+      )}
+
+      <label className="builder-field">
+        M-Pesa reference
+        <input
+          value={reference}
+          onChange={(event) => {
+            setReference(event.target.value);
+          }}
+          placeholder="e.g. QFT1ABCD23"
+        />
+      </label>
+      <Button
+        disabled={!reference.trim() || submitReference.isPending}
+        onClick={() => {
+          submitReference.mutate(reference.trim());
+        }}
+      >
+        {submitReference.isPending
+          ? "Submitting…"
+          : awaitingReview
+            ? "Update reference"
+            : "I've paid — submit reference"}
+      </Button>
+    </>
   );
 }
 

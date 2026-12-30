@@ -171,6 +171,8 @@ model User {
   whatsappLinkTokens          WhatsAppLinkToken[]
   whatsappBroadcastsCreated   WhatsAppBroadcast[]   @relation("WhatsAppBroadcastCreatedBy")
   passwordResetTokens         PasswordResetToken[]
+  paymentClaims               PaymentClaim[]
+  paymentClaimDecisions       PaymentClaim[]        @relation("PaymentClaimDecidedBy")
 }
 
 /// Opaque-token session store (not JWT) — tokenHash is a sha256 of the
@@ -316,6 +318,7 @@ model Course {
   publishedVersion   CourseVersion?      @relation("PublishedVersion", fields: [publishedVersionId], references: [id])
   enrollments        Enrollment[]
   whatsappBroadcasts WhatsAppBroadcast[]
+  paymentClaims      PaymentClaim[]
 
   @@index([status, categoryId])
   @@index([isFree, format, level, language])
@@ -770,14 +773,59 @@ model WhatsAppLinkNumber {
 /// the ~20 routes that hardcode their own "<title> · CENTOP ACADEMY"
 /// string inline are a separate, larger cleanup not done here.
 model PlatformSettings {
-  id      String  @id @default("singleton")
-  name    String  @default("CENTOP ACADEMY")
-  logoUrl String?
+  id                 String  @id @default("singleton")
+  name               String  @default("CENTOP ACADEMY")
+  logoUrl            String?
   /// Home-page marketing copy (hero/ticker/how-it-works/experts/closing
   /// section text) — null fields fall back to hardcoded defaults, so the
   /// page looks identical until an admin actually edits something. See
   /// HomeContentSchema in @centop/contracts for the shape; the API always
   /// returns a fully-resolved object (stored overrides merged onto
   /// defaults), never a partial one.
-  homeContent Json?
+  homeContent        Json?
+  /// CENTOP's M-Pesa paybill business number, shown to learners in manual
+  /// payment instructions (see PaymentClaim) — no Daraja integration yet,
+  /// this is purely the number learners are told to pay into.
+  mpesaPaybillNumber String?
+}
+
+enum PaymentClaimStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+/// A learner's manual claim of having paid for a course over M-Pesa paybill
+/// — stands in for a real payment gateway (none is integrated yet). One row
+/// per payment attempt: created the moment a learner starts checkout for a
+/// paid course (so they get a stable account number to pay into), updated
+/// with mpesaReference once they've actually paid, then approved/rejected by
+/// an admin — approval is the only thing that actually grants the
+/// Enrollment.
+model PaymentClaim {
+  id             String             @id @default(uuid(7))
+  userId         String
+  courseId       String
+  /// Shown to the learner as the M-Pesa "account number" field — unique
+  /// per claim so an admin can match an incoming paybill payment back to
+  /// exactly one learner+course, even across repeated attempts.
+  accountNumber  String             @unique
+  /// Snapshot of the course price at claim time — the course's own price
+  /// could change later without retroactively altering what's owed here.
+  amountMinor    Int
+  mpesaReference String?
+  status         PaymentClaimStatus @default(PENDING)
+  submittedAt    DateTime?
+  decidedAt      DateTime?
+  decidedById    String?
+  decisionNote   String?
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+
+  user      User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course    Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  decidedBy User?  @relation("PaymentClaimDecidedBy", fields: [decidedById], references: [id])
+
+  @@index([userId, courseId])
+  @@index([status])
 }

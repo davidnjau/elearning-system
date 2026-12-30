@@ -10,5 +10,6 @@ import { PlatformSettingsRepository } from "./repositories/platform-settings.rep
   imports: [AuthModule],
   controllers: [PlatformSettingsController, AdminPlatformSettingsController],
   providers: [PlatformSettingsRepository],
+  exports: [PlatformSettingsRepository],
 })
 export class PlatformSettingsModule {}

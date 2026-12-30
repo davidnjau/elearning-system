@@ -11,6 +11,7 @@ import { ContentModule } from "./modules/content/content.module.js";
 import { HealthModule } from "./modules/health/health.module.js";
 import { InstructorsModule } from "./modules/instructors/instructors.module.js";
 import { LearningModule } from "./modules/learning/learning.module.js";
+import { PaymentsModule } from "./modules/payments/payments.module.js";
 import { PlatformSettingsModule } from "./modules/platform-settings/platform-settings.module.js";
 import { StudioModule } from "./modules/studio/studio.module.js";
 import { UploadsModule } from "./modules/uploads/uploads.module.js";
@@ -32,6 +33,7 @@ import { PrismaModule } from "./prisma/prisma.module.js";
     WhatsAppModule,
     UploadsModule,
     PlatformSettingsModule,
+    PaymentsModule,
   ],
   providers: [{ provide: APP_PIPE, useClass: ZodValidationPipe }],
 })

@@ -89,6 +89,10 @@ export const PlatformSettingsSchema = z.object({
   name: z.string(),
   logoUrl: z.string().nullable(),
   homeContent: HomeContentSchema,
+  /// CENTOP's M-Pesa paybill business number — shown to learners in manual
+  /// payment instructions (see PaymentClaim in the payment schema). Public,
+  /// since it's meant to be known to anyone paying.
+  mpesaPaybillNumber: z.string().nullable(),
 });
 export type PlatformSettingsValue = z.infer<typeof PlatformSettingsSchema>;
 
@@ -96,5 +100,6 @@ export const UpdatePlatformSettingsRequestSchema = z.object({
   name: z.string().min(1).optional(),
   logoUrl: z.string().nullable().optional(),
   homeContent: HomeContentSchema.optional(),
+  mpesaPaybillNumber: z.string().nullable().optional(),
 });
 export type UpdatePlatformSettingsRequest = z.infer<typeof UpdatePlatformSettingsRequestSchema>;

@@ -11,6 +11,7 @@ import type {
   AdminLearnerDetail,
   AdminLearnerListQuery,
   AdminLearnerSummary,
+  AdminPaymentClaimListResponse,
   ApprovalsInboxResponse,
   AuthSessionResponse,
   CertificateStatusResponse,
@@ -40,6 +41,7 @@ import type {
   Partner,
   PartnerInput,
   PartnerListQuery,
+  PaymentInstructions,
   PlatformSettingsValue,
   PromoteInstructorRequest,
   RegisterRequest,
@@ -450,6 +452,48 @@ export const enrollInCourse = createServerFn({ method: "POST" })
     return (await response.json()) as EnrollResponse;
   });
 
+export const fetchPaymentClaim = createServerFn({ method: "GET" })
+  .validator((slug: string) => slug)
+  .handler(async ({ data: slug }): Promise<PaymentInstructions | null> => {
+    const response = await fetch(apiUrl(`/courses/${encodeURIComponent(slug)}/payment-claim`), {
+      headers: authHeader(),
+    });
+    if (!response.ok) {
+      throw new Error(`Fetching payment claim failed with status ${String(response.status)}`);
+    }
+    return (await response.json()) as PaymentInstructions | null;
+  });
+
+export const createPaymentClaim = createServerFn({ method: "POST" })
+  .validator((slug: string) => slug)
+  .handler(async ({ data: slug }): Promise<PaymentInstructions> => {
+    const response = await fetch(apiUrl(`/courses/${encodeURIComponent(slug)}/payment-claim`), {
+      method: "POST",
+      headers: authHeader(),
+    });
+    if (!response.ok) {
+      throw new Error((await parseErrorDetail(response)) ?? "Could not start a payment claim");
+    }
+    return (await response.json()) as PaymentInstructions;
+  });
+
+export const submitMpesaReference = createServerFn({ method: "POST" })
+  .validator((input: { slug: string; mpesaReference: string }) => input)
+  .handler(async ({ data }): Promise<PaymentInstructions> => {
+    const response = await fetch(
+      apiUrl(`/courses/${encodeURIComponent(data.slug)}/payment-claim/reference`),
+      {
+        method: "POST",
+        headers: { "content-type": "application/json", ...authHeader() },
+        body: JSON.stringify({ mpesaReference: data.mpesaReference }),
+      },
+    );
+    if (!response.ok) {
+      throw new Error((await parseErrorDetail(response)) ?? "Could not submit your reference");
+    }
+    return (await response.json()) as PaymentInstructions;
+  });
+
 export const fetchCourseOutline = createServerFn({ method: "GET" })
   .validator((slug: string) => slug)
   .handler(async ({ data: slug }): Promise<CourseOutline> => {
@@ -622,6 +666,32 @@ export const bulkApproveUnlock = createServerFn({ method: "POST" })
       throw new Error((await parseErrorDetail(response)) ?? "Could not approve these requests");
     }
     return (await response.json()) as { approved: number };
+  });
+
+export const fetchAdminPaymentClaims = createServerFn({ method: "GET" }).handler(
+  async (): Promise<AdminPaymentClaimListResponse> => {
+    const response = await fetch(apiUrl("/admin/payment-claims"), { headers: authHeader() });
+    if (!response.ok) {
+      throw new Error(`Fetching payment claims failed with status ${String(response.status)}`);
+    }
+    return (await response.json()) as AdminPaymentClaimListResponse;
+  },
+);
+
+export const decidePaymentClaim = createServerFn({ method: "POST" })
+  .validator((input: { id: string; decision: "approve" | "reject"; note?: string }) => input)
+  .handler(async ({ data }): Promise<void> => {
+    const response = await fetch(
+      apiUrl(`/admin/payment-claims/${encodeURIComponent(data.id)}/${data.decision}`),
+      {
+        method: "POST",
+        headers: { "content-type": "application/json", ...authHeader() },
+        body: JSON.stringify({ note: data.note }),
+      },
+    );
+    if (!response.ok) {
+      throw new Error((await parseErrorDetail(response)) ?? "Could not record your decision");
+    }
   });
 
 export const bulkApproveCertificate = createServerFn({ method: "POST" })

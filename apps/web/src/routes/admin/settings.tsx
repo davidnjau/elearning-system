@@ -21,7 +21,11 @@ function AdminSettingsPage() {
   const [name, setName] = useState(platformSettings.name);
   const [logoUrl, setLogoUrl] = useState(platformSettings.logoUrl);
   const [content, setContent] = useState<HomeContent>(platformSettings.homeContent);
+  const [mpesaPaybillNumber, setMpesaPaybillNumber] = useState(
+    platformSettings.mpesaPaybillNumber ?? "",
+  );
   const nameId = useId();
+  const paybillId = useId();
 
   return (
     <>
@@ -54,6 +58,25 @@ function AdminSettingsPage() {
         </div>
       </div>
 
+      <div className="admin-panel">
+        <h3>Payments.</h3>
+        <p className="feature-note">
+          Shown to learners as the paybill number in manual M-Pesa payment instructions — no payment
+          gateway is connected yet, so this is purely informational.
+        </p>
+        <label className="builder-field" htmlFor={paybillId}>
+          M-Pesa paybill number
+          <input
+            id={paybillId}
+            value={mpesaPaybillNumber}
+            onChange={(event) => {
+              setMpesaPaybillNumber(event.target.value);
+            }}
+            placeholder="e.g. 123456"
+          />
+        </label>
+      </div>
+
       <HomeContentForm content={content} onChange={setContent} />
 
       <div className="admin-panel">
@@ -67,7 +90,12 @@ function AdminSettingsPage() {
         <Button
           disabled={updateSettings.isPending || !name.trim()}
           onClick={() => {
-            updateSettings.mutate({ name: name.trim(), logoUrl, homeContent: content });
+            updateSettings.mutate({
+              name: name.trim(),
+              logoUrl,
+              homeContent: content,
+              mpesaPaybillNumber: mpesaPaybillNumber.trim() ? mpesaPaybillNumber.trim() : null,
+            });
           }}
         >
           {updateSettings.isPending ? "Saving…" : "Save settings"}

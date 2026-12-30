@@ -47,11 +47,31 @@
 }
 .checkout-outcome {
   margin-bottom: 28px;
-  color: var(--destructive);
+  color: var(--muted-foreground);
 }
 .checkout-outcome strong {
   display: block;
   margin: 10px 0;
+  color: var(--foreground);
+}
+.checkout-outcome-rejected {
+  color: var(--destructive);
+}
+.checkout-outcome-rejected strong {
+  color: var(--destructive);
+}
+.checkout-mpesa-instructions {
+  margin: 20px 0 28px;
+}
+.checkout-mpesa-instructions div {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border);
+}
+.checkout-mpesa-instructions dd {
+  font-weight: 700;
 }
 @media (max-width: 700px) {
   .checkout-layout {
