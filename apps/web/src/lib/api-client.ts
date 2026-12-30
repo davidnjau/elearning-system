@@ -1,5 +1,6 @@
 import type {
   AcceptInviteRequest,
+  AccountSummary,
   AdminCourseListQuery,
   AdminCourseSummary,
   AdminDashboardResponse,
@@ -54,6 +55,7 @@ import type {
   SubmitQuizAttemptResponse,
   UpdateNotificationPreferenceRequest,
   UpdatePlatformSettingsRequest,
+  UpdateProfileRequest,
   UpdateUserDetailsRequest,
   WhatsAppBroadcast,
   WhatsAppLinkNumberValue,
@@ -318,6 +320,20 @@ export const fetchMe = createServerFn({ method: "GET" }).handler(
   },
 );
 
+export const updateProfile = createServerFn({ method: "POST" })
+  .validator((input: UpdateProfileRequest) => input)
+  .handler(async ({ data }): Promise<MeResponse> => {
+    const response = await fetch(apiUrl("/auth/me"), {
+      method: "PATCH",
+      headers: { "content-type": "application/json", ...authHeader() },
+      body: JSON.stringify(data),
+    });
+    if (!response.ok) {
+      throw new Error((await parseErrorDetail(response)) ?? "Could not update your profile");
+    }
+    return (await response.json()) as MeResponse;
+  });
+
 // ---------------------------------------------------------------------------
 // Instructor studio (course builder) — all guarded, instructor-only on the API.
 // ---------------------------------------------------------------------------
@@ -479,6 +495,16 @@ export const fetchDashboard = createServerFn({ method: "GET" }).handler(
       throw new Error(`Fetching dashboard failed with status ${String(response.status)}`);
     }
     return (await response.json()) as DashboardResponse;
+  },
+);
+
+export const fetchAccountSummary = createServerFn({ method: "GET" }).handler(
+  async (): Promise<AccountSummary> => {
+    const response = await fetch(apiUrl("/me/summary"), { headers: authHeader() });
+    if (!response.ok) {
+      throw new Error(`Fetching account summary failed with status ${String(response.status)}`);
+    }
+    return (await response.json()) as AccountSummary;
   },
 );
 

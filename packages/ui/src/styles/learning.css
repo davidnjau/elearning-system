@@ -783,6 +783,12 @@
 .approval-status-rejected {
   color: var(--destructive);
 }
+.approval-roles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0 4px;
+}
 .approval-request dl {
   margin: 14px 0;
 }

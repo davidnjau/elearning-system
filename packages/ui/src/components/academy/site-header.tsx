@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, BookOpen, GraduationCap, LogOut, ShieldCheck } from "lucide-react";
+import { ArrowRight, BookOpen, GraduationCap, LogOut, ShieldCheck, UserCircle } from "lucide-react";
 
 import { Button } from "../ui/button.js";
 import {
@@ -69,6 +69,11 @@ export function SiteHeader({
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
+                <DropdownMenuItem asChild>
+                  <Link to="/profile">
+                    <UserCircle size={15} /> My Profile
+                  </Link>
+                </DropdownMenuItem>
                 <DropdownMenuItem asChild>
                   <Link to="/dashboard">
                     <BookOpen size={15} /> My learning

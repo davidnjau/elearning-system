@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, Patch, Post, UseGuards } from "@nestjs/common";
 import { ApiOkResponse, ApiOperation } from "@nestjs/swagger";
 
 import { CurrentToken } from "../decorators/current-token.decorator.js";
@@ -10,6 +10,7 @@ import {
   MeResponseDto,
   RegisterRequestDto,
   ResetPasswordRequestDto,
+  UpdateProfileRequestDto,
 } from "../dto/auth.dto.js";
 import { SessionGuard } from "../guards/session.guard.js";
 import type { UserWithRoles } from "../repositories/user-auth.repository.js";
@@ -51,6 +52,17 @@ export class AuthController {
   @ApiOkResponse({ type: MeResponseDto })
   me(@CurrentUser() user: UserWithRoles): MeResponseDto {
     return this.authService.toMeResponse(user);
+  }
+
+  @Patch("me")
+  @UseGuards(SessionGuard)
+  @ApiOperation({ summary: "Update the signed-in user's own profile" })
+  @ApiOkResponse({ type: MeResponseDto })
+  updateProfile(
+    @CurrentUser() user: UserWithRoles,
+    @Body() body: UpdateProfileRequestDto,
+  ): Promise<MeResponseDto> {
+    return this.authService.updateProfile(user.id, body);
   }
 
   @Post("forgot-password")

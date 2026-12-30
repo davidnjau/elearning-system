@@ -13,6 +13,16 @@ export const RegisterRequestSchema = z.object({
 
 export type RegisterRequest = z.infer<typeof RegisterRequestSchema>;
 
+/// Self-service edit of the signed-in user's own identity fields — never
+/// touches roles/password (see ResetPasswordRequestSchema for that).
+export const UpdateProfileRequestSchema = z.object({
+  name: z.string().min(1).optional(),
+  email: z.email().optional(),
+  phone: z.string().min(7).max(20).nullable().optional(),
+});
+
+export type UpdateProfileRequest = z.infer<typeof UpdateProfileRequestSchema>;
+
 export const LoginRequestSchema = z.object({
   email: z.email(),
   password: z.string().min(1),

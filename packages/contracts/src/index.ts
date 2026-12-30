@@ -1,3 +1,4 @@
+export * from "./schemas/account.schema.js";
 export * from "./schemas/admin-dashboard.schema.js";
 export * from "./schemas/admin.schema.js";
 export * from "./schemas/article.schema.js";

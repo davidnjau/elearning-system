@@ -55,6 +55,9 @@ export function MobileNavSheet({
           )}
           {user && (
             <>
+              <Link to="/profile" onClick={close}>
+                My Profile
+              </Link>
               <Link to="/dashboard" onClick={close}>
                 My learning
               </Link>

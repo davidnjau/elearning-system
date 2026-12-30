@@ -57,6 +57,44 @@ export class AuthService {
     return this.issueSession(user);
   }
 
+  async updateProfile(
+    userId: string,
+    input: { name?: string; email?: string; phone?: string | null },
+  ): Promise<MeResponse> {
+    const current = await this.userAuthRepository.findById(userId);
+    if (!current) throw new UnauthorizedException("User not found");
+
+    if (input.email && input.email !== current.email) {
+      const existing = await this.userAuthRepository.findByEmail(input.email);
+      if (existing && existing.id !== userId) {
+        throw new ConflictException("Another account already uses this email");
+      }
+    }
+
+    let normalizedPhone: string | null | undefined;
+    if (input.phone === null) {
+      normalizedPhone = null;
+    } else if (input.phone) {
+      normalizedPhone = normalizePhone(input.phone) ?? undefined;
+      if (!normalizedPhone) {
+        throw new ConflictException("Enter a valid phone number, or leave it blank.");
+      }
+      if (normalizedPhone !== current.phone) {
+        const existing = await this.userAuthRepository.findByPhone(normalizedPhone);
+        if (existing && existing.id !== userId) {
+          throw new ConflictException("Another account already uses this phone number");
+        }
+      }
+    }
+
+    const updated = await this.userAuthRepository.updateProfile(userId, {
+      name: input.name,
+      email: input.email,
+      phone: normalizedPhone,
+    });
+    return this.toMeResponse(updated);
+  }
+
   async logout(token: string): Promise<void> {
     await this.sessionRepository.deleteByTokenHash(hashSessionToken(token));
   }

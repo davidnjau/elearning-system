@@ -1,4 +1,9 @@
-import type { CertificateStatus, DashboardResponse, StudioLessonContent } from "@centop/contracts";
+import type {
+  AccountSummary,
+  CertificateStatus,
+  DashboardResponse,
+  StudioLessonContent,
+} from "@centop/contracts";
 import type { LessonType } from "@centop/db";
 import { ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 
@@ -90,6 +95,50 @@ export class ProgressService {
     );
 
     return { enrollments: enrollmentSummaries };
+  }
+
+  /// Learner's own learning summary for the My Profile page — counts and
+  /// estimated spend across every enrollment, independent of per-course
+  /// detail (see getDashboard for that).
+  async getAccountSummary(userId: string): Promise<AccountSummary> {
+    const enrollments = await this.enrollmentRepository.listByUser(userId);
+
+    let coursesCompleted = 0;
+    let paidCoursesCount = 0;
+    let freeCoursesCount = 0;
+    let amountSpentMinor = 0;
+
+    for (const enrollment of enrollments) {
+      if (enrollment.course.isFree) {
+        freeCoursesCount += 1;
+      } else {
+        paidCoursesCount += 1;
+        amountSpentMinor += enrollment.course.priceMinor;
+      }
+
+      const lessons = (enrollment.course.publishedVersion?.modules ?? []).flatMap(
+        (courseModule) => courseModule.lessons,
+      );
+      if (lessons.length === 0) continue;
+
+      const progress = await this.lessonProgressRepository.findByUserAndLessonIds(
+        userId,
+        lessons.map((lesson) => lesson.id),
+      );
+      const completedIds = new Set(
+        progress.filter((row) => row.completedAt).map((row) => row.lessonId),
+      );
+      if (lessons.every((lesson) => completedIds.has(lesson.id))) coursesCompleted += 1;
+    }
+
+    return {
+      coursesStarted: enrollments.length,
+      coursesCompleted,
+      paidCoursesCount,
+      freeCoursesCount,
+      amountSpentKsh: Math.round(amountSpentMinor / 100),
+      isEstimate: true,
+    };
   }
 
   /// null = nothing to show on the dashboard (no certificate mode, or the
