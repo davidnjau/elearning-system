@@ -94,6 +94,21 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml \
 - `docker-compose.override.yml` — auto-loaded locally, adds back every dev-convenience port.
 - `docker-compose.prod.yml` — explicit `-f`, adds Caddy (the only publicly reachable service — automatic HTTPS from the `Caddyfile`) and points `api`/`worker`/`web` at their GHCR images instead of a local build.
 
+## Monitoring
+
+[Uptime Kuma](https://github.com/louislam/uptime-kuma) runs as a `docker-compose.prod.yml` service, bound to the VPS's loopback interface only (`127.0.0.1:3101`) — deliberately not routed through Caddy or given a DNS record, so the dashboard is unreachable from the public internet. Reach it over an SSH tunnel:
+
+```bash
+ssh -i ~/.ssh/centop_vps -L 3101:localhost:3101 root@159.198.66.56
+```
+
+then open `http://localhost:3101`. First run asks you to create the admin account — do that yourself rather than sharing the password. Suggested monitors to add once you're in:
+
+- HTTP(s) check on `https://centop.centafrique.com` (the one thing learners actually hit)
+- TCP checks on the VPS itself for `postgres`, `redis`, and `waha` (catches a crashed container even when the public site still loads from cache/another path)
+
+Add your own SMTP credentials under Settings → Notifications to get downtime alerts by email — Kuma doesn't ship with a WhatsApp notifier, so email is the supported channel here. This covers uptime/latency only; it does not capture application exceptions (that would be a separate tool like Sentry, not yet wired in — see `.env.example`).
+
 ## Common commands
 
 | Command                                      | What it does                                                             |

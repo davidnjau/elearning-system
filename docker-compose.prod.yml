@@ -31,6 +31,22 @@ services:
       - caddy_data:/data
       - caddy_config:/config
 
+  # Uptime/downtime monitoring for this stack — deliberately NOT routed
+  # through Caddy or given a DNS record. Bound to the host's loopback
+  # interface only, so it's unreachable from the public internet; reach the
+  # dashboard via an SSH tunnel (see README.md's "Monitoring" section),
+  # never by exposing it alongside the public services above. First-run
+  # admin account and SMTP notification credentials are set up by hand
+  # through its own web UI, not here.
+  uptime-kuma:
+    image: louislam/uptime-kuma:1
+    restart: unless-stopped
+    volumes:
+      - uptime_kuma_data:/app/data
+    ports:
+      - "127.0.0.1:3101:3001"
+
 volumes:
   caddy_data:
   caddy_config:
+  uptime_kuma_data:
