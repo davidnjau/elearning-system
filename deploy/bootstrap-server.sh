@@ -9,15 +9,17 @@
 #   ./bootstrap-server.sh
 #
 # After this script finishes, you still need to:
-#   1. Create /opt/centop/.env with real secrets (see .env.example) —
-#      generate with `openssl rand -hex 24` per secret, never reuse the
-#      .env.example placeholder values.
+#   1. Set the PROD_ENV_FILE GitHub Actions secret to the full contents of a
+#      real .env (see .env.example for the shape) — generate each secret with
+#      `openssl rand -hex 24`, never reuse the .env.example placeholder
+#      values. See README.md's "Production secrets" section. The first
+#      deploy writes this to /opt/centop/.env for you.
 #   2. Add a DNS A record for your domain pointing at this server's IP.
 #   3. Edit Caddyfile to match your domain if it differs from
 #      centop.centafrique.com.
 #   4. Run the first deploy (see README.md's "Manual deploy" section), or
 #      just push to main if GitHub Actions is already configured — see
-#      .github/workflows/deploy.yml.
+#      .github/workflows/ci.yml.
 
 set -euo pipefail
 
@@ -74,12 +76,16 @@ fi
 cat <<EOF
 
 ==> Done. Remaining manual steps:
-  1. Create $DEPLOY_PATH/.env with real secrets — see .env.example for the
-     full list, and this repo's README.md "Deploying" section for exactly
-     which values need to be production-fresh (POSTGRES_PASSWORD, MEILI_KEY,
-     JWT_ACCESS_SECRET, JWT_REFRESH_SECRET, WAHA_API_KEY, WAHA_WEBHOOK_SECRET)
-     vs. which are fine to leave as internal defaults (anything pointing at
-     another container by its service name, e.g. WAHA_URL=http://waha:3000).
+  1. Create $DEPLOY_PATH/.env with real secrets for this first manual deploy —
+     see .env.example for the full list, and this repo's README.md "Deploying"
+     section for exactly which values need to be production-fresh
+     (POSTGRES_PASSWORD, MEILI_KEY, JWT_ACCESS_SECRET, JWT_REFRESH_SECRET,
+     WAHA_API_KEY, WAHA_WEBHOOK_SECRET) vs. which are fine to leave as
+     internal defaults (anything pointing at another container by its
+     service name, e.g. WAHA_URL=http://waha:3000). Once GitHub Actions is
+     deploying here (step 5), this file is regenerated from the
+     PROD_ENV_FILE secret on every deploy — see README.md's "Production
+     secrets" section.
   2. Point this domain's DNS A record at this server's IP.
   3. Edit $DEPLOY_PATH/Caddyfile if your domain isn't centop.centafrique.com.
   4. First deploy:
@@ -91,6 +97,7 @@ cat <<EOF
        docker compose -f docker-compose.yml -f docker-compose.prod.yml \\
          exec -w /repo/packages/db api npx prisma db seed   # optional
   5. If GitHub Actions should deploy here going forward, add this server's
-     SSH access as VPS_HOST/VPS_USER/DEPLOY_SSH_KEY secrets on the repo —
-     see .github/workflows/deploy.yml.
+     SSH access as VPS_HOST/VPS_USER/DEPLOY_SSH_KEY secrets on the repo, and
+     set PROD_ENV_FILE to this .env's full contents — see
+     .github/workflows/ci.yml and README.md's "Production secrets" section.
 EOF
