@@ -94,7 +94,7 @@ export function SiteHeader({
                     </Link>
                   </DropdownMenuItem>
                 )}
-                {user.roles.includes("INSTRUCTOR") && !user.roles.includes("ADMIN") && (
+                {!user.roles.includes("ADMIN") && (
                   <DropdownMenuItem asChild>
                     <Link to="/cohorts">
                       <Users2 size={15} /> Cohorts
