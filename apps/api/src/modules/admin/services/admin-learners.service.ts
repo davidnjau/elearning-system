@@ -5,6 +5,7 @@ import { UserAuthRepository } from "../../auth/repositories/user-auth.repository
 import { normalizePhone } from "../../whatsapp/domain/phone.js";
 import type {
   AdminLearnerDetailRecord,
+  AdminLearnerListFilter,
   AdminLearnerRecord,
 } from "../repositories/admin-learner.repository.js";
 import { AdminLearnerRepository } from "../repositories/admin-learner.repository.js";
@@ -16,8 +17,8 @@ export class AdminLearnersService {
     private readonly userAuthRepository: UserAuthRepository,
   ) {}
 
-  async list(search: string | undefined): Promise<AdminLearnerSummary[]> {
-    const records = await this.adminLearnerRepository.list(search);
+  async list(filter: AdminLearnerListFilter): Promise<AdminLearnerSummary[]> {
+    const records = await this.adminLearnerRepository.list(filter);
     return records.map(toSummary);
   }
 

@@ -1091,6 +1091,8 @@ export const fetchAdminLearners = createServerFn({ method: "GET" })
   .handler(async ({ data }): Promise<AdminLearnerSummary[]> => {
     const params = new URLSearchParams();
     if (data.search) params.set("search", data.search);
+    if (data.status) params.set("status", data.status);
+    if (data.sort) params.set("sort", data.sort);
     const response = await fetch(apiUrl(`/admin/learners?${params.toString()}`), {
       headers: authHeader(),
     });
@@ -1133,6 +1135,7 @@ export const fetchAdminCourses = createServerFn({ method: "GET" })
     const params = new URLSearchParams();
     if (data.search) params.set("search", data.search);
     if (data.status) params.set("status", data.status);
+    if (data.priceFilter) params.set("priceFilter", data.priceFilter);
     const response = await fetch(apiUrl(`/admin/courses?${params.toString()}`), {
       headers: authHeader(),
     });

@@ -1,3 +1,4 @@
+import type { InstructorStatus } from "@centop/contracts";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 
@@ -26,9 +27,16 @@ export const Route = createFileRoute("/admin/instructors/")({
   component: AdminInstructorsPage,
 });
 
+const TABS: { value: InstructorStatus | "ALL"; label: string }[] = [
+  { value: "ALL", label: "All" },
+  { value: "ACTIVE", label: "Active" },
+  { value: "SUSPENDED", label: "Suspended" },
+];
+
 function AdminInstructorsPage() {
   const [search, setSearch] = useState("");
-  const { data: instructors } = useAdminInstructors();
+  const [status, setStatus] = useState<InstructorStatus | "ALL">("ALL");
+  const { data: instructors } = useAdminInstructors(status === "ALL" ? {} : { status });
   const { data: partners } = useAdminPartners({ isActive: true });
 
   const filtered = (instructors ?? []).filter((instructor) =>
@@ -47,6 +55,23 @@ function AdminInstructorsPage() {
       </div>
 
       <div className="admin-panel">
+        <div className="approval-filter-tabs" role="tablist" aria-label="Filter by status">
+          {TABS.map((tab) => (
+            <button
+              key={tab.value}
+              type="button"
+              role="tab"
+              aria-selected={status === tab.value}
+              className={status === tab.value ? "is-active" : undefined}
+              onClick={() => {
+                setStatus(tab.value);
+              }}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
         <label className="builder-field admin-search-field">
           Search by name
           <input

@@ -23,7 +23,7 @@ export class AdminLearnersController {
   @ApiOperation({ summary: "List all learners" })
   @ApiOkResponse({ type: AdminLearnerSummaryDto, isArray: true })
   list(@Query() query: AdminLearnerListQueryDto): Promise<AdminLearnerSummaryDto[]> {
-    return this.adminLearnersService.list(query.search);
+    return this.adminLearnersService.list(query);
   }
 
   @Get(":id")
