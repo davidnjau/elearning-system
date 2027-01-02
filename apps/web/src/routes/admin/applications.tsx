@@ -17,7 +17,7 @@ export const Route = createFileRoute("/admin/applications")({
     }
     return undefined;
   },
-  head: () => ({ meta: [{ title: "Applications · Admin · CENTOP ACADEMY" }] }),
+  head: () => ({ meta: [{ title: "Partnering Applications · Admin · CENTOP ACADEMY" }] }),
   component: AdminApplicationsPage,
 });
 
@@ -29,7 +29,7 @@ function AdminApplicationsPage() {
       <div className="dashboard-title-row">
         <div>
           <span className="eyebrow">Admin</span>
-          <h1>Applications.</h1>
+          <h1>Partnering Applications.</h1>
           <p>Review "Partner with us" submissions from prospective instructors and partners.</p>
         </div>
       </div>

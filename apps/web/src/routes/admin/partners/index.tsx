@@ -25,7 +25,12 @@ const TABS: { value: boolean; label: string }[] = [
 
 function AdminPartnersPage() {
   const [isActive, setIsActive] = useState(true);
+  const [search, setSearch] = useState("");
   const { data: partners } = useAdminPartners({ isActive });
+
+  const filtered = (partners ?? []).filter((partner) =>
+    partner.name.toLowerCase().includes(search.trim().toLowerCase()),
+  );
 
   return (
     <>
@@ -54,7 +59,20 @@ function AdminPartnersPage() {
         ))}
       </div>
 
-      <PartnersCrud partners={partners ?? []} />
+      <div className="admin-filter-row">
+        <label className="builder-field admin-search-field">
+          Search by name
+          <input
+            value={search}
+            onChange={(event) => {
+              setSearch(event.target.value);
+            }}
+            placeholder="Search partners…"
+          />
+        </label>
+      </div>
+
+      <PartnersCrud partners={filtered} />
     </>
   );
 }

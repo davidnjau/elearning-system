@@ -19,7 +19,7 @@ import { useState } from "react";
 const OVERVIEW_LINK = { to: "/admin" as const, icon: LayoutDashboard, label: "Overview" };
 
 const MID_LINKS = [
-  { to: "/admin/applications" as const, icon: FileText, label: "Applications" },
+  { to: "/admin/applications" as const, icon: FileText, label: "Partnering Applications" },
   { to: "/admin/courses" as const, icon: BookOpen, label: "Courses" },
   { to: "/cohorts" as const, icon: Users2, label: "Cohorts" },
 ];
