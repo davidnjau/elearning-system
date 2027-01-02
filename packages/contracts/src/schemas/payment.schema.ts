@@ -67,3 +67,36 @@ export const RejectPaymentClaimRequestSchema = z.object({
   note: z.string().min(1, "A reason is required").max(500),
 });
 export type RejectPaymentClaimRequest = z.infer<typeof RejectPaymentClaimRequestSchema>;
+
+export const OrderStatusSchema = z.enum([
+  "PENDING",
+  "PAID",
+  "FAILED",
+  "EXPIRED",
+  "CANCELLED",
+  "REFUNDED",
+]);
+export type OrderStatus = z.infer<typeof OrderStatusSchema>;
+
+export const InitiateMpesaStkRequestSchema = z.object({
+  /// 2547XXXXXXXX or 2541XXXXXXXX — the number the STK prompt is pushed to,
+  /// not necessarily the learner's linked WhatsApp number.
+  phone: z.string().regex(/^254[17]\d{8}$/, "Phone must be 2547XXXXXXXX or 2541XXXXXXXX"),
+});
+export type InitiateMpesaStkRequest = z.infer<typeof InitiateMpesaStkRequestSchema>;
+
+/// What the learner's "check your phone" screen polls for.
+export const MpesaStkOrderSchema = z.object({
+  orderId: z.string(),
+  courseTitle: z.string(),
+  amountKsh: z.number().int(),
+  status: OrderStatusSchema,
+  /// Set once Safaricom has accepted the push; null while the initiate call
+  /// is still in flight or if it was rejected outright.
+  checkoutRequestId: z.string().nullable(),
+  /// Safaricom's own human-readable result text once a callback has arrived
+  /// (e.g. "The service request is processed successfully." or "Request
+  /// cancelled by user") — shown as-is rather than re-worded.
+  resultDesc: z.string().nullable(),
+});
+export type MpesaStkOrder = z.infer<typeof MpesaStkOrderSchema>;

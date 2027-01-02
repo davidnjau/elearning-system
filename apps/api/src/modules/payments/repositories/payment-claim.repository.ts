@@ -39,6 +39,16 @@ export class PaymentClaimRepository {
     });
   }
 
+  /// The match key for an incoming M-Pesa C2B confirmation's billRefNumber —
+  /// same accountNumber shown to the learner as the paybill "account number"
+  /// field, whether they type it in by hand or it came from a C2B deposit.
+  findByAccountNumber(accountNumber: string): Promise<PaymentClaimWithDetail | null> {
+    return this.prisma.paymentClaim.findUnique({
+      where: { accountNumber },
+      include: claimWithDetailInclude,
+    });
+  }
+
   async create(data: {
     userId: string;
     courseId: string;
@@ -93,6 +103,16 @@ export class PaymentClaimRepository {
     return this.prisma.paymentClaim.update({
       where: { id },
       data: { status, decidedAt: new Date(), decidedById, decisionNote: note ?? null },
+      include: claimWithDetailInclude,
+    });
+  }
+
+  /// decidedById stays null by design — distinguishes a system-matched C2B
+  /// confirmation from a human admin's decide() call in the audit trail.
+  async autoApprove(id: string, note: string): Promise<PaymentClaimWithDetail> {
+    return this.prisma.paymentClaim.update({
+      where: { id },
+      data: { status: "APPROVED", decidedAt: new Date(), decisionNote: note },
       include: claimWithDetailInclude,
     });
   }

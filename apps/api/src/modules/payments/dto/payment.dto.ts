@@ -2,6 +2,8 @@ import {
   AdminPaymentClaimListQuerySchema,
   AdminPaymentClaimListResponseSchema,
   DecidePaymentClaimRequestSchema,
+  InitiateMpesaStkRequestSchema,
+  MpesaStkOrderSchema,
   PaymentInstructionsSchema,
   RejectPaymentClaimRequestSchema,
   SubmitMpesaReferenceRequestSchema,
@@ -18,3 +20,5 @@ export class AdminPaymentClaimListResponseDto extends createZodDto(
 export class AdminPaymentClaimListQueryDto extends createZodDto(AdminPaymentClaimListQuerySchema) {}
 export class DecidePaymentClaimRequestDto extends createZodDto(DecidePaymentClaimRequestSchema) {}
 export class RejectPaymentClaimRequestDto extends createZodDto(RejectPaymentClaimRequestSchema) {}
+export class InitiateMpesaStkRequestDto extends createZodDto(InitiateMpesaStkRequestSchema) {}
+export class MpesaStkOrderDto extends createZodDto(MpesaStkOrderSchema) {}
