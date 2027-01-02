@@ -66,6 +66,11 @@ export function MobileNavSheet({
                   Instructor studio
                 </Link>
               )}
+              {!user.roles.includes("ADMIN") && (
+                <Link to="/cohorts" onClick={close}>
+                  Cohorts
+                </Link>
+              )}
               {user.roles.includes("ADMIN") && (
                 <Link to="/admin" onClick={close}>
                   Admin
