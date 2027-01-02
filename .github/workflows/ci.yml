@@ -180,6 +180,15 @@ jobs:
             git pull origin main
             docker compose -f docker-compose.yml -f docker-compose.prod.yml pull
             docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+            # caddy bind-mounts the Caddyfile as a single file — git replaces
+            # it via rename on checkout, which detaches an already-running
+            # container from the new inode, so a change to Caddyfile alone
+            # (with nothing else in caddy's own service spec touched) is
+            # silently invisible to `up -d`. Force-recreating every deploy
+            # guarantees it always sees the current Caddyfile; this bit us
+            # once already (2027-01-02, the mpesa-callback route went live
+            # in the API but stayed unreachable until a manual recreate).
+            docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --force-recreate caddy
             ./deploy/ensure-storage-buckets.sh --prod
             docker compose -f docker-compose.yml -f docker-compose.prod.yml \
               exec -T -w /repo/packages/db api npx prisma migrate deploy
