@@ -2061,3 +2061,141 @@
 .admin-back-link:hover {
   color: var(--foreground);
 }
+.cohort-detail-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.cohort-detail-heading h1 {
+  margin: 0;
+}
+.cohort-add-member-row {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+.cohort-add-member-row input {
+  flex: 1;
+  border: 1px solid var(--input);
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-size: 14px;
+  background: var(--background);
+  color: var(--foreground);
+}
+.cohort-danger-zone {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 20px;
+  border: 1px solid var(--destructive);
+  border-radius: 16px;
+  background: var(--card);
+  padding: 24px 28px;
+}
+.cohort-danger-zone strong {
+  display: block;
+  font-size: 14px;
+}
+.cohort-danger-zone p {
+  margin: 4px 0 0;
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+
+/* Cohort conversation — WhatsApp-style thread: date dividers, centered
+   system-event pills, left/right message bubbles. */
+.cohort-chat-thread {
+  max-height: 520px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-radius: 12px;
+  background: var(--muted);
+  padding: 20px;
+}
+.cohort-load-older {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 6px;
+}
+.cohort-day-divider {
+  display: flex;
+  justify-content: center;
+  margin: 10px 0 4px;
+}
+.cohort-day-divider span {
+  border-radius: 999px;
+  background: var(--card);
+  padding: 4px 14px;
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--muted-foreground);
+}
+.cohort-system-event {
+  display: flex;
+  justify-content: center;
+  margin: 4px 0;
+}
+.cohort-system-event span {
+  max-width: 80%;
+  border-radius: 10px;
+  background: var(--accent);
+  padding: 6px 14px;
+  font-size: 12px;
+  color: var(--foreground);
+  text-align: center;
+}
+.cohort-message-row {
+  display: flex;
+  justify-content: flex-start;
+}
+.cohort-message-row.is-own {
+  justify-content: flex-end;
+}
+.cohort-message-bubble {
+  max-width: min(440px, 80%);
+  border-radius: 10px;
+  background: var(--card);
+  padding: 10px 12px;
+}
+.cohort-message-row.is-own .cohort-message-bubble {
+  background: var(--sage);
+}
+.cohort-message-bubble strong {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 13px;
+}
+.cohort-message-bubble p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.cohort-message-time {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-top: 4px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+.cohort-composer {
+  display: flex;
+  gap: 10px;
+  margin-top: 14px;
+}
+.cohort-composer input {
+  flex: 1;
+  border: 1px solid var(--input);
+  border-radius: 999px;
+  padding: 10px 16px;
+  font-size: 14px;
+  background: var(--background);
+  color: var(--foreground);
+}

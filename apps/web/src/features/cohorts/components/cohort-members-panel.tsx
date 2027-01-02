@@ -1,11 +1,13 @@
+import type { CohortMember } from "@centop/contracts";
 import {
+  Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
   InitialsAvatar,
 } from "@centop/ui";
-import { MoreHorizontal, UserPlus } from "lucide-react";
+import { MoreHorizontal } from "lucide-react";
 import { useState } from "react";
 
 import {
@@ -15,11 +17,18 @@ import {
   useUpdateCohortMemberRole,
 } from "../hooks/use-cohorts.js";
 
+function roleLabel(member: CohortMember, ownerId: string): string {
+  if (member.userId === ownerId) return "Owner";
+  return member.role === "ADMIN" ? "Admin" : "Member";
+}
+
 export function CohortMembersPanel({
   cohortId,
+  ownerId,
   canManage,
 }: {
   cohortId: string;
+  ownerId: string;
   canManage: boolean;
 }) {
   const { data: members } = useCohortMembers(cohortId);
@@ -44,35 +53,29 @@ export function CohortMembersPanel({
 
   return (
     <div className="admin-panel">
-      <div className="dashboard-section-title">
-        <div>
-          <span className="eyebrow">Members</span>
-          <h2>{members?.length ?? 0} in this cohort.</h2>
-        </div>
-      </div>
-
       {canManage && (
-        <div className="admin-search-field">
-          <label className="builder-field">
-            Add a member by email or phone
-            <div className="admin-field-row">
-              <input
-                value={identifier}
-                onChange={(event) => {
-                  setIdentifier(event.target.value);
-                }}
-                placeholder="learner@example.com or 0737107001"
-              />
-              <button type="button" className="admin-row-menu-trigger" onClick={handleAdd}>
-                <UserPlus size={16} />
-              </button>
-            </div>
-          </label>
-          {addMember.isError && (
-            <div className="auth-card-error" role="alert">
-              {addMember.error.message}
-            </div>
-          )}
+        <label className="builder-field">
+          Add a member by email or phone
+          <div className="cohort-add-member-row">
+            <input
+              value={identifier}
+              onChange={(event) => {
+                setIdentifier(event.target.value);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") handleAdd();
+              }}
+              placeholder="learner@example.com"
+            />
+            <Button disabled={!identifier.trim() || addMember.isPending} onClick={handleAdd}>
+              {addMember.isPending ? "Adding…" : "Add member"}
+            </Button>
+          </div>
+        </label>
+      )}
+      {addMember.isError && (
+        <div className="auth-card-error" role="alert">
+          {addMember.error.message}
         </div>
       )}
 
@@ -93,13 +96,12 @@ export function CohortMembersPanel({
               )}
               <div className="studio-draft-copy">
                 <label>{member.name}</label>
+                <small>{roleLabel(member, ownerId)}</small>
               </div>
-              <span
-                className={`approval-status admin-status-${member.role === "ADMIN" ? "active" : "suspended"}`}
-              >
-                {member.role.toLowerCase()}
-              </span>
-              {canManage && (
+              {member.role === "ADMIN" && (
+                <span className="approval-status admin-status-active">Admin</span>
+              )}
+              {canManage && member.userId !== ownerId && (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <button

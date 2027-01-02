@@ -933,6 +933,10 @@ model CohortMessage {
   cohortId  String
   authorId  String
   body      String
+  /// Auto-generated membership/role-change notices ("X added Y") rendered
+  /// as a centered event pill rather than a chat bubble — not user-authored
+  /// text, even though `authorId` is set to whoever performed the action.
+  isSystem  Boolean  @default(false)
   createdAt DateTime @default(now())
 
   cohort Cohort @relation(fields: [cohortId], references: [id], onDelete: Cascade)
