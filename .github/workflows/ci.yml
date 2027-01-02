@@ -172,6 +172,15 @@ jobs:
             [ -f /opt/centop/.env ] && cp /opt/centop/.env /opt/centop/.env.bak
             mv /opt/centop/.env.new /opt/centop/.env
           '
+      # caddy bind-mounts the Caddyfile as a single file; git replaces that
+      # file via rename on checkout, which detaches an already-running
+      # container from the new inode, so a Caddyfile-only change (nothing
+      # else in its compose service spec touched) is silently invisible to
+      # `up -d`. The explicit force-recreate below guarantees it always
+      # picks up the current Caddyfile. (Comments are deliberately kept out
+      # of the single-quoted remote script itself below — an apostrophe in
+      # prose there closes the quote early and breaks the whole thing; this
+      # bit us for real on 2027-01-02.)
       - name: Deploy over SSH
         run: |
           ssh -o StrictHostKeyChecking=accept-new "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" '
@@ -180,14 +189,6 @@ jobs:
             git pull origin main
             docker compose -f docker-compose.yml -f docker-compose.prod.yml pull
             docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
-            # caddy bind-mounts the Caddyfile as a single file — git replaces
-            # it via rename on checkout, which detaches an already-running
-            # container from the new inode, so a change to Caddyfile alone
-            # (with nothing else in caddy's own service spec touched) is
-            # silently invisible to `up -d`. Force-recreating every deploy
-            # guarantees it always sees the current Caddyfile; this bit us
-            # once already (2027-01-02, the mpesa-callback route went live
-            # in the API but stayed unreachable until a manual recreate).
             docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --force-recreate caddy
             ./deploy/ensure-storage-buckets.sh --prod
             docker compose -f docker-compose.yml -f docker-compose.prod.yml \
