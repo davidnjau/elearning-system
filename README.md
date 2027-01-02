@@ -59,6 +59,8 @@ pnpm dev
 
 `docker-compose.override.yml` auto-loads alongside the base file and publishes all the dev-convenience ports (Postgres, Redis, Meilisearch, etc.) — it's what makes `localhost:5435` etc. reachable above. On Apple Silicon, also set `WAHA_IMAGE=devlikeapro/waha:arm` in `.env`.
 
+It also runs a local-only pgAdmin at http://localhost:5050 (default login `admin@centop.dev` / `centop-dev-2026`, override via `PGADMIN_DEFAULT_EMAIL`/`PGADMIN_DEFAULT_PASSWORD` in `.env`) — add a server with host `postgres`, port `5432`, and the `POSTGRES_USER`/`POSTGRES_PASSWORD`/`POSTGRES_DB` values from `.env`. Exists only in this override file; there's no pgAdmin in `docker-compose.prod.yml`, so nothing changes about what's reachable on the VPS.
+
 ### Full-stack smoke test
 
 Everything — infra and apps — in containers:
