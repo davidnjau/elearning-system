@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useState } from "react";
 
 import { PartnersCrud } from "../../../features/admin/partners/components/partners-crud.js";
 import {
@@ -17,8 +18,14 @@ export const Route = createFileRoute("/admin/partners/")({
   component: AdminPartnersPage,
 });
 
+const TABS: { value: boolean; label: string }[] = [
+  { value: true, label: "Active" },
+  { value: false, label: "Suspended" },
+];
+
 function AdminPartnersPage() {
-  const { data: partners } = useAdminPartners();
+  const [isActive, setIsActive] = useState(true);
+  const { data: partners } = useAdminPartners({ isActive });
 
   return (
     <>
@@ -29,6 +36,24 @@ function AdminPartnersPage() {
           <p>Manage the organisations instructors can be affiliated with.</p>
         </div>
       </div>
+
+      <div className="approval-filter-tabs" role="tablist" aria-label="Filter by status">
+        {TABS.map((tab) => (
+          <button
+            key={String(tab.value)}
+            type="button"
+            role="tab"
+            aria-selected={isActive === tab.value}
+            className={isActive === tab.value ? "is-active" : undefined}
+            onClick={() => {
+              setIsActive(tab.value);
+            }}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
       <PartnersCrud partners={partners ?? []} />
     </>
   );

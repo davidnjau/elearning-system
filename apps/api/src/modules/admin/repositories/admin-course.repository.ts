@@ -1,3 +1,4 @@
+import type { AdminCoursePriceFilter } from "@centop/contracts";
 import type { CourseStatus, Prisma } from "@centop/db";
 import { Injectable } from "@nestjs/common";
 
@@ -13,6 +14,7 @@ export type AdminCourseRecord = Prisma.CourseGetPayload<{ include: typeof adminC
 export interface AdminCourseListFilter {
   search?: string;
   status?: CourseStatus;
+  priceFilter?: AdminCoursePriceFilter;
 }
 
 @Injectable()
@@ -24,9 +26,10 @@ export class AdminCourseRepository {
       where: {
         status: filter.status,
         title: filter.search ? { contains: filter.search, mode: "insensitive" } : undefined,
+        isFree: filter.priceFilter === "free" ? true : undefined,
       },
       include: adminCourseInclude,
-      orderBy: { createdAt: "desc" },
+      orderBy: filter.priceFilter === "expensive" ? { priceMinor: "desc" } : { createdAt: "desc" },
     });
   }
 

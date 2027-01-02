@@ -1,3 +1,4 @@
+import type { AdminCoursePriceFilter, CourseStatus } from "@centop/contracts";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 
@@ -18,9 +19,26 @@ export const Route = createFileRoute("/admin/courses/")({
   component: AdminCoursesPage,
 });
 
+const TABS: { value: CourseStatus | "ALL"; label: string }[] = [
+  { value: "ALL", label: "All" },
+  { value: "PUBLISHED", label: "Active" },
+  { value: "ARCHIVED", label: "Archived" },
+];
+
+const PRICE_FILTERS: { value: AdminCoursePriceFilter | "all"; label: string }[] = [
+  { value: "all", label: "All prices" },
+  { value: "expensive", label: "Most expensive first" },
+  { value: "free", label: "Free only" },
+];
+
 function AdminCoursesPage() {
   const [search, setSearch] = useState("");
-  const { data: courses } = useAdminCourses();
+  const [status, setStatus] = useState<CourseStatus | "ALL">("ALL");
+  const [priceFilter, setPriceFilter] = useState<AdminCoursePriceFilter | "all">("all");
+  const { data: courses } = useAdminCourses({
+    status: status === "ALL" ? undefined : status,
+    priceFilter: priceFilter === "all" ? undefined : priceFilter,
+  });
 
   const filtered = (courses ?? []).filter((course) =>
     course.title.toLowerCase().includes(search.trim().toLowerCase()),
@@ -37,16 +55,51 @@ function AdminCoursesPage() {
       </div>
 
       <div className="admin-panel">
-        <label className="builder-field admin-search-field">
-          Search by title
-          <input
-            value={search}
-            onChange={(event) => {
-              setSearch(event.target.value);
-            }}
-            placeholder="Search courses…"
-          />
-        </label>
+        <div className="approval-filter-tabs" role="tablist" aria-label="Filter by status">
+          {TABS.map((tab) => (
+            <button
+              key={tab.value}
+              type="button"
+              role="tab"
+              aria-selected={status === tab.value}
+              className={status === tab.value ? "is-active" : undefined}
+              onClick={() => {
+                setStatus(tab.value);
+              }}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="admin-field-row">
+          <label className="builder-field admin-search-field">
+            Search by title
+            <input
+              value={search}
+              onChange={(event) => {
+                setSearch(event.target.value);
+              }}
+              placeholder="Search courses…"
+            />
+          </label>
+          <label className="builder-field">
+            Price
+            <select
+              value={priceFilter}
+              onChange={(event) => {
+                setPriceFilter(event.target.value as AdminCoursePriceFilter | "all");
+              }}
+            >
+              {PRICE_FILTERS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+
         <CourseList courses={filtered} />
       </div>
     </>

@@ -41,6 +41,8 @@ function toSummary(record: AdminCourseRecord): AdminCourseSummary {
     instructorName: record.instructor.name,
     instructorUserId: record.instructorUserId,
     enrollmentCount: record._count.enrollments,
+    priceMinor: record.priceMinor,
+    isFree: record.isFree,
     createdAt: record.createdAt.toISOString(),
   };
 }

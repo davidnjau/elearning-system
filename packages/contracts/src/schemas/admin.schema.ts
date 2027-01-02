@@ -227,8 +227,16 @@ export type MyInstructorAgreementResponse = z.infer<typeof MyInstructorAgreement
 // the instructor studio; this is moderation, not authoring.
 // ---------------------------------------------------------------------------
 
+export const AdminLearnerStatusFilterSchema = z.enum(["active", "suspended"]);
+export type AdminLearnerStatusFilter = z.infer<typeof AdminLearnerStatusFilterSchema>;
+
+export const AdminLearnerSortSchema = z.enum(["newest", "oldest", "most_courses"]);
+export type AdminLearnerSort = z.infer<typeof AdminLearnerSortSchema>;
+
 export const AdminLearnerListQuerySchema = z.object({
   search: z.string().optional(),
+  status: AdminLearnerStatusFilterSchema.optional(),
+  sort: AdminLearnerSortSchema.optional(),
 });
 export type AdminLearnerListQuery = z.infer<typeof AdminLearnerListQuerySchema>;
 
@@ -267,9 +275,13 @@ export const UpdateLearnerStatusRequestSchema = z.object({
 });
 export type UpdateLearnerStatusRequest = z.infer<typeof UpdateLearnerStatusRequestSchema>;
 
+export const AdminCoursePriceFilterSchema = z.enum(["expensive", "free"]);
+export type AdminCoursePriceFilter = z.infer<typeof AdminCoursePriceFilterSchema>;
+
 export const AdminCourseListQuerySchema = z.object({
   search: z.string().optional(),
   status: CourseStatusSchema.optional(),
+  priceFilter: AdminCoursePriceFilterSchema.optional(),
 });
 export type AdminCourseListQuery = z.infer<typeof AdminCourseListQuerySchema>;
 
@@ -282,6 +294,8 @@ export const AdminCourseSummarySchema = z.object({
   instructorName: z.string(),
   instructorUserId: z.string(),
   enrollmentCount: z.number().int(),
+  priceMinor: z.number().int(),
+  isFree: z.boolean(),
   createdAt: z.iso.datetime(),
 });
 export type AdminCourseSummary = z.infer<typeof AdminCourseSummarySchema>;

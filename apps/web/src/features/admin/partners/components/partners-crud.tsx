@@ -64,15 +64,13 @@ function PartnerRow({ partner }: { partner: Partner }) {
 
 export function PartnersCrud({ partners }: { partners: Partner[] }) {
   const [creating, setCreating] = useState(false);
-  const active = partners.filter((partner) => partner.isActive);
-  const inactive = partners.filter((partner) => !partner.isActive);
 
   return (
     <div className="admin-panel">
       <div className="dashboard-section-title">
         <div>
           <span className="eyebrow">Partner organisations</span>
-          <h2>{active.length} active.</h2>
+          <h2>{partners.length} shown.</h2>
         </div>
         <Button
           onClick={() => {
@@ -84,10 +82,10 @@ export function PartnersCrud({ partners }: { partners: Partner[] }) {
       </div>
 
       {partners.length === 0 ? (
-        <p className="feature-note">No partners yet.</p>
+        <p className="feature-note">No partners match this filter yet.</p>
       ) : (
         <div className="dashboard-goal-list">
-          {[...active, ...inactive].map((partner) => (
+          {partners.map((partner) => (
             <PartnerRow key={partner.id} partner={partner} />
           ))}
         </div>

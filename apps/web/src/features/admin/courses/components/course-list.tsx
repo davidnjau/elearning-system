@@ -13,6 +13,12 @@ import {
   useUpdateAdminCourseStatus,
 } from "../hooks/use-admin-courses.js";
 
+function priceLabel(course: AdminCourseSummary): string {
+  return course.isFree
+    ? "Free"
+    : `KSh ${Math.round(course.priceMinor / 100).toLocaleString("en-KE")}`;
+}
+
 function CourseRow({ course }: { course: AdminCourseSummary }) {
   const updateStatus = useUpdateAdminCourseStatus();
   const updateFeatured = useUpdateAdminCourseFeatured();
@@ -26,7 +32,9 @@ function CourseRow({ course }: { course: AdminCourseSummary }) {
           </Link>
           {course.isFeatured && <Star size={13} className="admin-course-featured-star" />}
         </label>
-        <small>By {course.instructorName}</small>
+        <small>
+          By {course.instructorName} · {priceLabel(course)}
+        </small>
         <span className="dashboard-goal-due">
           {course.enrollmentCount} learner{course.enrollmentCount === 1 ? "" : "s"}
         </span>
