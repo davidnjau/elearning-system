@@ -173,6 +173,7 @@ model User {
   passwordResetTokens             PasswordResetToken[]
   paymentClaims                   PaymentClaim[]
   paymentClaimDecisions           PaymentClaim[]           @relation("PaymentClaimDecidedBy")
+  orders                          Order[]
   partnershipApplicationDecisions PartnershipApplication[] @relation("PartnershipApplicationDecidedBy")
   cohortsOwned                    Cohort[]                 @relation("CohortOwner")
   cohortMemberships               CohortMember[]
@@ -323,6 +324,7 @@ model Course {
   enrollments        Enrollment[]
   whatsappBroadcasts WhatsAppBroadcast[]
   paymentClaims      PaymentClaim[]
+  orders             Order[]
 
   @@index([status, categoryId])
   @@index([isFree, format, level, language])
@@ -832,6 +834,156 @@ model PaymentClaim {
 
   @@index([userId, courseId])
   @@index([status])
+
+  payment        Payment?
+  c2bTransaction MpesaC2bTransaction?
+}
+
+enum OrderStatus {
+  PENDING
+  PAID
+  FAILED
+  EXPIRED
+  CANCELLED
+  REFUNDED
+}
+
+/// One per STK-initiated course purchase attempt — the real payment-gateway
+/// path, alongside (not replacing) PaymentClaim's manual pay-then-type-the-
+/// reference flow. PAID is only ever set from a verified MpesaStkCallback or
+/// MpesaC2bTransaction match, never from the client directly.
+model Order {
+  id             String      @id @default(uuid(7))
+  userId         String
+  courseId       String
+  amountMinor    Int
+  currency       String      @default("KES")
+  status         OrderStatus @default(PENDING)
+  /// Caller-supplied, so a retried checkout click can't create two Orders
+  /// for the same purchase attempt.
+  idempotencyKey String      @unique
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  user        User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course      Course            @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  stkRequests MpesaStkRequest[]
+  payment     Payment?
+
+  @@index([userId, courseId])
+  @@index([status])
+}
+
+enum MpesaProvider {
+  MPESA_STK
+  MPESA_C2B
+}
+
+/// The single ledger of money actually matched to something in CENTOP —
+/// one row per confirmed payment, regardless of which flow produced it.
+/// Exactly one of orderId/paymentClaimId is set, enforced in application
+/// code (Prisma has no clean DB-level XOR across nullable FKs).
+model Payment {
+  id             String        @id @default(uuid(7))
+  orderId        String?       @unique
+  paymentClaimId String?       @unique
+  provider       MpesaProvider
+  /// MpesaReceiptNumber (STK) or TransID (C2B) — Safaricom's own dedupe key.
+  providerRef    String        @unique
+  amountMinor    Int
+  /// SHA-256 of the payer's MSISDN — privacy-minimized since this table is
+  /// queryable by anything that can read a learner's own payment history,
+  /// unlike MpesaC2bTransaction's admin-only reconciliation ledger.
+  phoneHash      String?
+  /// The verbatim inbound callback/confirmation payload this Payment was
+  /// created from — the accounting source of truth, never re-derived.
+  rawPayload     Json
+  receivedAt     DateTime
+  createdAt      DateTime      @default(now())
+
+  order        Order?        @relation(fields: [orderId], references: [id])
+  paymentClaim PaymentClaim? @relation(fields: [paymentClaimId], references: [id])
+
+  @@index([orderId])
+}
+
+/// The outbound leg of every STK Push we initiate — "the request to M-Pesa."
+/// requestPayload has its Password field redacted before being stored: that
+/// field is base64(ShortCode+Passkey+Timestamp), which is trivially
+/// reversible, so storing it verbatim would mean storing the passkey itself
+/// in plaintext in the database.
+model MpesaStkRequest {
+  id                String   @id @default(uuid(7))
+  orderId           String
+  phoneHash         String
+  amountMinor       Int
+  merchantRequestId String?
+  /// Set once Safaricom accepts the request — the key used to match the
+  /// callback (MpesaStkCallback) back to this request.
+  checkoutRequestId String?  @unique
+  requestPayload    Json
+  responsePayload   Json?
+  responseCode      String?
+  createdAt         DateTime @default(now())
+
+  order    Order             @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  callback MpesaStkCallback?
+
+  @@index([orderId])
+}
+
+/// The inbound leg — "the request from M-Pesa." One row per callback
+/// delivery; checkoutRequestId is both the match key back to
+/// MpesaStkRequest and the idempotency guard against Safaricom redelivering
+/// the same callback.
+model MpesaStkCallback {
+  id                String    @id @default(uuid(7))
+  stkRequestId      String?   @unique
+  checkoutRequestId String    @unique
+  merchantRequestId String?
+  resultCode        Int
+  resultDesc        String
+  rawPayload        Json
+  receivedAt        DateTime  @default(now())
+  /// Set once this callback has actually been acted on (Payment created,
+  /// Order/Enrollment updated) — guards against double-processing if
+  /// Safaricom redelivers after we already committed the result.
+  processedAt       DateTime?
+
+  stkRequest MpesaStkRequest? @relation(fields: [stkRequestId], references: [id])
+}
+
+enum MpesaC2bMatchStatus {
+  UNMATCHED
+  MATCHED
+  IGNORED
+}
+
+/// Every direct-to-paybill deposit Safaricom confirms on this shortcode —
+/// matched or not. Paybill 4016423 also receives payments unrelated to
+/// CENTOP; those stay here as UNMATCHED for manual reconciliation rather
+/// than being discarded. msisdn is intentionally plaintext (unlike
+/// Payment.phoneHash) since an unmatched deposit is only ever actionable if
+/// an admin can actually see who sent it.
+model MpesaC2bTransaction {
+  id                    String              @id @default(uuid(7))
+  transId               String              @unique
+  shortCode             String
+  amountMinor           Int
+  msisdn                String
+  /// The "Account Number" the payer typed in — matched against
+  /// PaymentClaim.accountNumber to auto-confirm the existing manual flow.
+  billRefNumber         String
+  transactionTime       DateTime
+  rawPayload            Json
+  matchStatus           MpesaC2bMatchStatus @default(UNMATCHED)
+  matchedPaymentClaimId String?             @unique
+  createdAt             DateTime            @default(now())
+
+  matchedPaymentClaim PaymentClaim? @relation(fields: [matchedPaymentClaimId], references: [id])
+
+  @@index([matchStatus])
+  @@index([billRefNumber])
 }
 
 enum ApplicantType {
