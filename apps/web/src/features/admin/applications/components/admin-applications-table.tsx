@@ -12,9 +12,13 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
   Textarea,
 } from "@centop/ui";
-import { CheckCircle2, Eye } from "lucide-react";
+import { CheckCircle2, Eye, MoreHorizontal } from "lucide-react";
 import { useState } from "react";
 
 import { NumericInput } from "../../../studio/components/numeric-input.js";
@@ -399,38 +403,44 @@ export function AdminApplicationsTable({ partners }: { partners: Partner[] }) {
                   <td>{new Date(application.createdAt).toLocaleDateString()}</td>
                   <td>{application.decisionNote ?? "—"}</td>
                   <td>
-                    <div className="approval-actions">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => {
-                          setViewingId(application.id);
-                        }}
-                      >
-                        <Eye size={14} /> View
-                      </Button>
-                      {status === "PENDING" && (
-                        <>
-                          <Button
-                            size="sm"
-                            onClick={() => {
-                              setApprovingId(application.id);
-                            }}
-                          >
-                            Approve
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => {
-                              setRejectingId(application.id);
-                            }}
-                          >
-                            Reject
-                          </Button>
-                        </>
-                      )}
-                    </div>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <button
+                          type="button"
+                          className="admin-row-menu-trigger"
+                          aria-label={`More actions for ${application.fullName}`}
+                        >
+                          <MoreHorizontal size={16} />
+                        </button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem
+                          onSelect={() => {
+                            setViewingId(application.id);
+                          }}
+                        >
+                          <Eye size={14} /> View
+                        </DropdownMenuItem>
+                        {status === "PENDING" && (
+                          <>
+                            <DropdownMenuItem
+                              onSelect={() => {
+                                setApprovingId(application.id);
+                              }}
+                            >
+                              Approve
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              onSelect={() => {
+                                setRejectingId(application.id);
+                              }}
+                            >
+                              Reject
+                            </DropdownMenuItem>
+                          </>
+                        )}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   </td>
                 </tr>
               ))}
