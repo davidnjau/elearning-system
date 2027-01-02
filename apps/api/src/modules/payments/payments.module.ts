@@ -7,6 +7,7 @@ import { PlatformSettingsModule } from "../platform-settings/platform-settings.m
 import { WhatsAppNotifyModule } from "../whatsapp/whatsapp-notify.module.js";
 
 import { AdminPaymentClaimsController } from "./controllers/admin-payment-claims.controller.js";
+import { MpesaCallbackController } from "./controllers/mpesa-callback.controller.js";
 import { PaymentClaimsController } from "./controllers/payment-claims.controller.js";
 import { PaymentClaimRepository } from "./repositories/payment-claim.repository.js";
 import { PaymentClaimService } from "./services/payment-claim.service.js";
@@ -19,7 +20,7 @@ import { PaymentClaimService } from "./services/payment-claim.service.js";
     PlatformSettingsModule,
     WhatsAppNotifyModule,
   ],
-  controllers: [PaymentClaimsController, AdminPaymentClaimsController],
+  controllers: [PaymentClaimsController, AdminPaymentClaimsController, MpesaCallbackController],
   providers: [PaymentClaimService, PaymentClaimRepository],
   exports: [PaymentClaimService],
 })

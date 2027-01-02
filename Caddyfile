@@ -6,6 +6,14 @@ centop.centafrique.com {
 	handle_path /media/* {
 		reverse_proxy seaweedfs:8333
 	}
+	# Only api route exposed publicly — apps/api otherwise has no published
+	# port and is reachable only from web/worker over the compose network.
+	# Safaricom's Daraja API calls this directly (STK Push callback); `handle`
+	# (not `handle_path`) keeps the full path so it reaches the controller's
+	# actual route (global prefix api/v1 + payments/mpesa/callback).
+	handle /api/v1/payments/mpesa/* {
+		reverse_proxy api:3001
+	}
 	reverse_proxy web:3000
 }
 
