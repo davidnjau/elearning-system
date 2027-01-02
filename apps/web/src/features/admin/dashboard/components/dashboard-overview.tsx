@@ -60,14 +60,13 @@ function buildStatCards(stats: AdminDashboardResponse["stats"]): StatCard[] {
   ];
 }
 
-const DATA_HEALTH_CHECKS = [
-  { label: "Progress preserved after course edit", status: "Fixed" },
-  { label: "Video lessons require watching to complete", status: "Open" },
-  { label: "Site served over HTTPS", status: "Open" },
-] as const;
+const MAX_LIST_ROWS = 10;
 
 export function AdminDashboardOverview({ dashboard }: { dashboard: AdminDashboardResponse }) {
   const { stats, funnel, incomeWindows, partnerRows, instructorRows, courseRows } = dashboard;
+  const visiblePartnerRows = partnerRows.slice(0, MAX_LIST_ROWS);
+  const visibleInstructorRows = instructorRows.slice(0, MAX_LIST_ROWS);
+  const visibleCourseRows = courseRows.slice(0, MAX_LIST_ROWS);
   const funnelMax = Math.max(funnel.enrolled, 1);
   const funnelStages: { label: string; value: number }[] = [
     { label: "Enrolled", value: funnel.enrolled },
@@ -156,32 +155,39 @@ export function AdminDashboardOverview({ dashboard }: { dashboard: AdminDashboar
         {partnerRows.length === 0 ? (
           <p className="feature-note">No partner-affiliated instructors yet.</p>
         ) : (
-          <div className="admin-table-wrap">
-            <table className="admin-table">
-              <thead>
-                <tr>
-                  <th>Partner</th>
-                  <th>Instructor</th>
-                  <th>Courses</th>
-                  <th>Enrolments</th>
-                  <th>Gross (est.)</th>
-                  <th>Net (est.)</th>
-                </tr>
-              </thead>
-              <tbody>
-                {partnerRows.map((row) => (
-                  <tr key={`${row.partnerId}-${row.instructorName}`}>
-                    <td>{row.partnerName}</td>
-                    <td>{row.instructorName}</td>
-                    <td>{row.courseCount}</td>
-                    <td>{row.enrollmentCount}</td>
-                    <td>{formatKsh(row.estimatedRevenueKsh)}</td>
-                    <td>{formatKsh(row.estimatedNetKsh)}</td>
+          <>
+            <div className="admin-table-wrap">
+              <table className="admin-table">
+                <thead>
+                  <tr>
+                    <th>Partner</th>
+                    <th>Instructor</th>
+                    <th>Courses</th>
+                    <th>Enrolments</th>
+                    <th>Gross (est.)</th>
+                    <th>Net (est.)</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {visiblePartnerRows.map((row) => (
+                    <tr key={`${row.partnerId}-${row.instructorName}`}>
+                      <td>{row.partnerName}</td>
+                      <td>{row.instructorName}</td>
+                      <td>{row.courseCount}</td>
+                      <td>{row.enrollmentCount}</td>
+                      <td>{formatKsh(row.estimatedRevenueKsh)}</td>
+                      <td>{formatKsh(row.estimatedNetKsh)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {partnerRows.length > MAX_LIST_ROWS && (
+              <p className="feature-note">
+                Showing {MAX_LIST_ROWS} of {partnerRows.length}.
+              </p>
+            )}
+          </>
         )}
       </div>
 
@@ -208,7 +214,7 @@ export function AdminDashboardOverview({ dashboard }: { dashboard: AdminDashboar
               </tr>
             </thead>
             <tbody>
-              {instructorRows.map((row) => (
+              {visibleInstructorRows.map((row) => (
                 <tr key={row.userId}>
                   <td>{row.name}</td>
                   <td>{row.affiliationLabel}</td>
@@ -234,6 +240,11 @@ export function AdminDashboardOverview({ dashboard }: { dashboard: AdminDashboar
             </tbody>
           </table>
         </div>
+        {instructorRows.length > MAX_LIST_ROWS && (
+          <p className="feature-note">
+            Showing {MAX_LIST_ROWS} of {instructorRows.length}.
+          </p>
+        )}
       </div>
 
       <div className="admin-panel">
@@ -255,7 +266,7 @@ export function AdminDashboardOverview({ dashboard }: { dashboard: AdminDashboar
               </tr>
             </thead>
             <tbody>
-              {courseRows.map((row) => (
+              {visibleCourseRows.map((row) => (
                 <tr key={row.courseId}>
                   <td>{row.title}</td>
                   <td>{row.instructorName}</td>
@@ -267,39 +278,11 @@ export function AdminDashboardOverview({ dashboard }: { dashboard: AdminDashboar
             </tbody>
           </table>
         </div>
-      </div>
-
-      <div className="admin-panel">
-        <div className="dashboard-section-title">
-          <div>
-            <span className="eyebrow">Known issues</span>
-            <h2>Data health.</h2>
-          </div>
-        </div>
-        <div className="admin-table-wrap">
-          <table className="admin-table">
-            <thead>
-              <tr>
-                <th>Check</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {DATA_HEALTH_CHECKS.map((check) => (
-                <tr key={check.label}>
-                  <td>{check.label}</td>
-                  <td>
-                    <span
-                      className={`approval-status ${check.status === "Fixed" ? "admin-status-active" : "admin-status-suspended"}`}
-                    >
-                      {check.status}
-                    </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        {courseRows.length > MAX_LIST_ROWS && (
+          <p className="feature-note">
+            Showing {MAX_LIST_ROWS} of {courseRows.length}.
+          </p>
+        )}
       </div>
     </div>
   );

@@ -839,6 +839,7 @@
 }
 .approval-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin-top: 14px;
 }
@@ -1479,6 +1480,23 @@
   grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
   gap: 12px;
   align-items: end;
+}
+/* Metric-card rows (e.g. Gross/Net income) must stay the same height and
+   grow in sync — unlike form-field rows, which bottom-align by design. */
+.admin-metric-row {
+  align-items: stretch;
+}
+.admin-metric-row > .admin-panel {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.admin-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 16px;
 }
 .admin-filter-row {
   display: flex;

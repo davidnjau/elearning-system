@@ -1,5 +1,6 @@
-import type { WhatsAppBroadcastAudience } from "@centop/contracts";
-import { Button, Textarea } from "@centop/ui";
+import type { WhatsAppBroadcast, WhatsAppBroadcastAudience } from "@centop/contracts";
+import { Button, Dialog, DialogContent, DialogHeader, DialogTitle, Textarea } from "@centop/ui";
+import { Eye } from "lucide-react";
 import { useState } from "react";
 
 import { useAdminBroadcasts, useCreateBroadcast } from "../hooks/use-admin-broadcasts.js";
@@ -11,12 +12,58 @@ const AUDIENCE_LABEL: Record<WhatsAppBroadcastAudience, string> = {
   CUSTOM_PHONE: "One phone number",
 };
 
+function truncate(value: string, max: number): string {
+  return value.length > max ? `${value.slice(0, max).trimEnd()}…` : value;
+}
+
+function BroadcastDetailsDialog({
+  broadcast,
+  onOpenChange,
+}: {
+  broadcast: WhatsAppBroadcast | undefined;
+  onOpenChange: (open: boolean) => void;
+}) {
+  return (
+    <Dialog open={Boolean(broadcast)} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Broadcast details</DialogTitle>
+        </DialogHeader>
+        {broadcast && (
+          <>
+            <p className="feature-note">{broadcast.body}</p>
+            <dl className="admin-detail-meta">
+              <div>
+                <dt>Sent</dt>
+                <dd>{new Date(broadcast.createdAt).toLocaleString()}</dd>
+              </div>
+              <div>
+                <dt>To</dt>
+                <dd>
+                  {AUDIENCE_LABEL[broadcast.audience]}
+                  {broadcast.customPhone ? ` (${broadcast.customPhone})` : ""}
+                </dd>
+              </div>
+              <div>
+                <dt>Recipients</dt>
+                <dd>{broadcast.sentCount}</dd>
+              </div>
+            </dl>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 export function BroadcastComposer() {
   const [body, setBody] = useState("");
   const [audience, setAudience] = useState<WhatsAppBroadcastAudience>("ALL");
   const [customPhone, setCustomPhone] = useState("");
   const createBroadcast = useCreateBroadcast();
   const { data: broadcasts } = useAdminBroadcasts();
+  const [viewingId, setViewingId] = useState<string | null>(null);
+  const viewing = broadcasts?.find((broadcast) => broadcast.id === viewingId);
 
   const canSend =
     body.trim().length > 0 && (audience !== "CUSTOM_PHONE" || customPhone.trim().length > 0);
@@ -124,17 +171,24 @@ export function BroadcastComposer() {
         <p className="feature-note">No broadcasts sent yet.</p>
       ) : (
         <div className="broadcast-history-list">
-          {broadcasts.map((broadcast) => (
+          {broadcasts.map((broadcast, index) => (
             <div className="broadcast-history-item" key={broadcast.id}>
+              <span className="dashboard-goal-index">{index + 1}.</span>
               <div className="studio-draft-copy">
-                <label>{broadcast.body}</label>
+                <label>{truncate(broadcast.body, 80)}</label>
                 <small>
-                  {AUDIENCE_LABEL[broadcast.audience]}
-                  {broadcast.customPhone ? ` (${broadcast.customPhone})` : ""} · Sent to{" "}
-                  {broadcast.sentCount} recipient{broadcast.sentCount === 1 ? "" : "s"} ·{" "}
-                  {new Date(broadcast.createdAt).toLocaleString()}
+                  {broadcast.sentCount} sent · {new Date(broadcast.createdAt).toLocaleDateString()}
                 </small>
               </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setViewingId(broadcast.id);
+                }}
+              >
+                <Eye size={14} /> View
+              </Button>
               <Button
                 variant="ghost"
                 size="sm"
@@ -148,6 +202,13 @@ export function BroadcastComposer() {
           ))}
         </div>
       )}
+
+      <BroadcastDetailsDialog
+        broadcast={viewing}
+        onOpenChange={(open) => {
+          if (!open) setViewingId(null);
+        }}
+      />
     </div>
   );
 }

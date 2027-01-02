@@ -1,9 +1,13 @@
+import { Button } from "@centop/ui";
 import { createFileRoute } from "@tanstack/react-router";
+import { useState } from "react";
 
 import {
   adminFinanceSummaryQueryOptions,
   useAdminFinanceSummary,
 } from "../../features/admin/finances/hooks/use-admin-finances.js";
+
+const DISBURSEMENTS_PER_PAGE = 10;
 
 function formatMoney(minor: number): string {
   return `KSh ${(minor / 100).toLocaleString("en-KE")}`;
@@ -22,6 +26,18 @@ export const Route = createFileRoute("/admin/finances")({
 
 function AdminFinancesPage() {
   const { data: summary } = useAdminFinanceSummary();
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(0);
+
+  const filteredDisbursements = (summary?.disbursements ?? []).filter((item) =>
+    item.instructorName.toLowerCase().includes(search.trim().toLowerCase()),
+  );
+  const pageCount = Math.max(1, Math.ceil(filteredDisbursements.length / DISBURSEMENTS_PER_PAGE));
+  const currentPage = Math.min(page, pageCount - 1);
+  const pagedDisbursements = filteredDisbursements.slice(
+    currentPage * DISBURSEMENTS_PER_PAGE,
+    currentPage * DISBURSEMENTS_PER_PAGE + DISBURSEMENTS_PER_PAGE,
+  );
 
   return (
     <>
@@ -40,7 +56,7 @@ function AdminFinancesPage() {
         <p className="feature-note">Loading…</p>
       ) : (
         <>
-          <div className="admin-field-row">
+          <div className="admin-field-row admin-metric-row">
             <div className="admin-panel">
               <span className="eyebrow">Gross income (est.)</span>
               <h2>{formatMoney(summary.grossIncomeMinor)}</h2>
@@ -59,19 +75,65 @@ function AdminFinancesPage() {
                 <h2>{summary.disbursements.length} instructor(s).</h2>
               </div>
             </div>
-            {summary.disbursements.length === 0 ? (
-              <p className="feature-note">Nothing owed yet.</p>
+
+            <div className="admin-filter-row">
+              <label className="builder-field admin-search-field">
+                Search by instructor
+                <input
+                  value={search}
+                  onChange={(event) => {
+                    setSearch(event.target.value);
+                    setPage(0);
+                  }}
+                  placeholder="Search instructors…"
+                />
+              </label>
+            </div>
+
+            {filteredDisbursements.length === 0 ? (
+              <p className="feature-note">
+                {search ? "No instructors match that search." : "Nothing owed yet."}
+              </p>
             ) : (
-              <div className="dashboard-goal-list">
-                {summary.disbursements.map((item) => (
-                  <div className="dashboard-goal" key={item.instructorUserId}>
-                    <div className="studio-draft-copy">
-                      <label>{item.instructorName}</label>
+              <>
+                <div className="dashboard-goal-list">
+                  {pagedDisbursements.map((item) => (
+                    <div className="dashboard-goal" key={item.instructorUserId}>
+                      <div className="studio-draft-copy">
+                        <label>{item.instructorName}</label>
+                      </div>
+                      <strong>{formatMoney(item.amountMinor)}</strong>
                     </div>
-                    <strong>{formatMoney(item.amountMinor)}</strong>
+                  ))}
+                </div>
+                {pageCount > 1 && (
+                  <div className="admin-pagination">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={currentPage === 0}
+                      onClick={() => {
+                        setPage((previous) => previous - 1);
+                      }}
+                    >
+                      Previous
+                    </Button>
+                    <span className="feature-note">
+                      Page {currentPage + 1} of {pageCount}
+                    </span>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={currentPage >= pageCount - 1}
+                      onClick={() => {
+                        setPage((previous) => previous + 1);
+                      }}
+                    >
+                      Next
+                    </Button>
                   </div>
-                ))}
-              </div>
+                )}
+              </>
             )}
           </div>
 

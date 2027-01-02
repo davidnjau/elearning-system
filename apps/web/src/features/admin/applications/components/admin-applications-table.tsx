@@ -14,7 +14,7 @@ import {
   DialogTitle,
   Textarea,
 } from "@centop/ui";
-import { CheckCircle2 } from "lucide-react";
+import { CheckCircle2, Eye } from "lucide-react";
 import { useState } from "react";
 
 import { NumericInput } from "../../../studio/components/numeric-input.js";
@@ -36,6 +36,58 @@ const APPLICANT_TYPE_LABEL: Record<ApplicantType, string> = {
 };
 
 const DEFAULT_COMMISSION_PCT = 30;
+
+function ApplicationDetailsDialog({
+  application,
+  onOpenChange,
+}: {
+  application: PartnershipApplication | undefined;
+  onOpenChange: (open: boolean) => void;
+}) {
+  return (
+    <Dialog open={Boolean(application)} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{application?.fullName}</DialogTitle>
+        </DialogHeader>
+        {application && (
+          <dl className="admin-detail-meta">
+            <div>
+              <dt>Type</dt>
+              <dd>{APPLICANT_TYPE_LABEL[application.applicantType]}</dd>
+            </div>
+            {application.organisationName && (
+              <div>
+                <dt>Organisation</dt>
+                <dd>{application.organisationName}</dd>
+              </div>
+            )}
+            <div>
+              <dt>Contact</dt>
+              <dd>{application.email ?? application.phone ?? "Not set"}</dd>
+            </div>
+            <div>
+              <dt>Time commitment</dt>
+              <dd>{application.timeCommitment.replaceAll("_", " ").toLowerCase()}</dd>
+            </div>
+            <div>
+              <dt>Submitted</dt>
+              <dd>{new Date(application.createdAt).toLocaleDateString()}</dd>
+            </div>
+            <div>
+              <dt>Status</dt>
+              <dd>{application.status.charAt(0) + application.status.slice(1).toLowerCase()}</dd>
+            </div>
+            <div>
+              <dt>Remark</dt>
+              <dd>{application.decisionNote ?? "—"}</dd>
+            </div>
+          </dl>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
 
 function ApproveDialog({
   application,
@@ -255,9 +307,11 @@ export function AdminApplicationsTable({ partners }: { partners: Partner[] }) {
   const reject = useRejectApplication();
   const [approvingId, setApprovingId] = useState<string | null>(null);
   const [rejectingId, setRejectingId] = useState<string | null>(null);
+  const [viewingId, setViewingId] = useState<string | null>(null);
   const applications = data ?? [];
   const approving = applications.find((application) => application.id === approvingId);
   const rejecting = applications.find((application) => application.id === rejectingId);
+  const viewing = applications.find((application) => application.id === viewingId);
 
   return (
     <div className="admin-panel">
@@ -329,7 +383,7 @@ export function AdminApplicationsTable({ partners }: { partners: Partner[] }) {
                 <th>Time commitment</th>
                 <th>Submitted</th>
                 <th>Remark</th>
-                {status === "PENDING" && <th>Actions</th>}
+                <th>Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -344,29 +398,40 @@ export function AdminApplicationsTable({ partners }: { partners: Partner[] }) {
                   <td>{application.timeCommitment.replaceAll("_", " ").toLowerCase()}</td>
                   <td>{new Date(application.createdAt).toLocaleDateString()}</td>
                   <td>{application.decisionNote ?? "—"}</td>
-                  {status === "PENDING" && (
-                    <td>
-                      <div className="approval-actions">
-                        <Button
-                          size="sm"
-                          onClick={() => {
-                            setApprovingId(application.id);
-                          }}
-                        >
-                          Approve
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => {
-                            setRejectingId(application.id);
-                          }}
-                        >
-                          Reject
-                        </Button>
-                      </div>
-                    </td>
-                  )}
+                  <td>
+                    <div className="approval-actions">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setViewingId(application.id);
+                        }}
+                      >
+                        <Eye size={14} /> View
+                      </Button>
+                      {status === "PENDING" && (
+                        <>
+                          <Button
+                            size="sm"
+                            onClick={() => {
+                              setApprovingId(application.id);
+                            }}
+                          >
+                            Approve
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => {
+                              setRejectingId(application.id);
+                            }}
+                          >
+                            Reject
+                          </Button>
+                        </>
+                      )}
+                    </div>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -374,6 +439,12 @@ export function AdminApplicationsTable({ partners }: { partners: Partner[] }) {
         </div>
       )}
 
+      <ApplicationDetailsDialog
+        application={viewing}
+        onOpenChange={(open) => {
+          if (!open) setViewingId(null);
+        }}
+      />
       <ApproveDialog
         application={approving}
         partners={partners}

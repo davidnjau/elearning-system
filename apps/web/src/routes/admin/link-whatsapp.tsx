@@ -2,6 +2,7 @@ import { Button, Input, Label } from "@centop/ui";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useId, useState } from "react";
 
+import { BusinessAppSetupGuide } from "../../features/admin/whatsapp/components/business-app-setup-guide.js";
 import {
   LINKED_STATUS,
   useRestartWhatsAppSession,
@@ -37,6 +38,7 @@ function LinkWhatsAppPage() {
       <div className="admin-panel">
         <WhatsAppLinkPanel />
       </div>
+      <BusinessAppSetupGuide />
     </>
   );
 }

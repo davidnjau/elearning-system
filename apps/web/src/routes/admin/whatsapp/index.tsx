@@ -1,7 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { BroadcastComposer } from "../../../features/admin/whatsapp/components/broadcast-composer.js";
-import { BusinessAppSetupGuide } from "../../../features/admin/whatsapp/components/business-app-setup-guide.js";
 import { broadcastsQueryOptions } from "../../../features/admin/whatsapp/hooks/use-admin-broadcasts.js";
 
 export const Route = createFileRoute("/admin/whatsapp/")({
@@ -26,7 +25,6 @@ function AdminWhatsAppPage() {
         </div>
       </div>
       <BroadcastComposer />
-      <BusinessAppSetupGuide />
     </>
   );
 }
