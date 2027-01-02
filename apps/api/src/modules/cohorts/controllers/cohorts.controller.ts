@@ -1,5 +1,20 @@
-import type { CohortMember, CohortMessage, CohortSummary } from "@centop/contracts";
-import { Body, Controller, Delete, Get, Param, Patch, Post, UseGuards } from "@nestjs/common";
+import type {
+  CohortMember,
+  CohortMessage,
+  CohortMessagePage,
+  CohortSummary,
+} from "@centop/contracts";
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+  UseGuards,
+} from "@nestjs/common";
 import { ApiOkResponse, ApiOperation } from "@nestjs/swagger";
 
 import { CurrentUser } from "../../auth/decorators/current-user.decorator.js";
@@ -11,6 +26,8 @@ import {
   AddCohortMemberRequestDto,
   CohortMemberDto,
   CohortMessageDto,
+  CohortMessagePageDto,
+  CohortMessagesQueryDto,
   CohortSummaryDto,
   CreateCohortRequestDto,
   SendCohortMessageRequestDto,
@@ -126,13 +143,17 @@ export class CohortsController {
   }
 
   @Get(":id/messages")
-  @ApiOperation({ summary: "List a cohort's conversation" })
-  @ApiOkResponse({ type: CohortMessageDto, isArray: true })
+  @ApiOperation({
+    summary:
+      "List a page of a cohort's conversation — pass `before` for older history, `after` to poll for new arrivals, neither for the initial most-recent page",
+  })
+  @ApiOkResponse({ type: CohortMessagePageDto })
   listMessages(
     @Param("id") id: string,
+    @Query() query: CohortMessagesQueryDto,
     @CurrentUser() user: UserWithRoles,
-  ): Promise<CohortMessage[]> {
-    return this.messagesService.list(toRequestingUser(user), id);
+  ): Promise<CohortMessagePage> {
+    return this.messagesService.list(toRequestingUser(user), id, query);
   }
 
   @Post(":id/messages")

@@ -75,6 +75,7 @@ export const CohortMessageSchema = z.object({
   authorName: z.string(),
   authorAvatarUrl: z.string().nullable(),
   body: z.string(),
+  isSystem: z.boolean(),
   createdAt: z.iso.datetime(),
 });
 export type CohortMessage = z.infer<typeof CohortMessageSchema>;
@@ -83,3 +84,25 @@ export const SendCohortMessageRequestSchema = z.object({
   body: z.string().min(1),
 });
 export type SendCohortMessageRequest = z.infer<typeof SendCohortMessageRequestSchema>;
+
+/// Keyset pagination, not page-number based — a chat thread is append-only
+/// and unbounded, so "before this message" stays correct even as new
+/// messages arrive, unlike an offset that shifts under you.
+export const CohortMessagesQuerySchema = z.object({
+  /// Fetch the page of messages immediately before this one (older
+  /// history) — omit for the initial "most recent N" load.
+  before: z.iso.datetime().optional(),
+  /// Fetch only messages strictly after this one (new arrivals since the
+  /// caller's last-seen message) — mutually exclusive with `before`.
+  after: z.iso.datetime().optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+export type CohortMessagesQuery = z.infer<typeof CohortMessagesQuerySchema>;
+
+export const CohortMessagePageSchema = z.object({
+  messages: z.array(CohortMessageSchema),
+  /// Whether an older page exists beyond this one — only meaningful for a
+  /// `before`/initial fetch; always false for an `after` poll.
+  hasMore: z.boolean(),
+});
+export type CohortMessagePage = z.infer<typeof CohortMessagePageSchema>;

@@ -1,7 +1,9 @@
 import {
   AddCohortMemberRequestSchema,
   CohortMemberSchema,
+  CohortMessagePageSchema,
   CohortMessageSchema,
+  CohortMessagesQuerySchema,
   CohortSummarySchema,
   CreateCohortRequestSchema,
   SendCohortMessageRequestSchema,
@@ -19,4 +21,6 @@ export class UpdateCohortMemberRoleRequestDto extends createZodDto(
   UpdateCohortMemberRoleRequestSchema,
 ) {}
 export class CohortMessageDto extends createZodDto(CohortMessageSchema) {}
+export class CohortMessagesQueryDto extends createZodDto(CohortMessagesQuerySchema) {}
+export class CohortMessagePageDto extends createZodDto(CohortMessagePageSchema) {}
 export class SendCohortMessageRequestDto extends createZodDto(SendCohortMessageRequestSchema) {}

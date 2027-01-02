@@ -1,5 +1,7 @@
 import type {
   CohortMessage as CohortMessageDto,
+  CohortMessagePage,
+  CohortMessagesQuery,
   SendCohortMessageRequest,
 } from "@centop/contracts";
 import {
@@ -24,10 +26,24 @@ export class CohortMessagesService {
     private readonly messageRepository: CohortMessageRepository,
   ) {}
 
-  async list(user: RequestingUser, cohortId: string): Promise<CohortMessageDto[]> {
+  async list(
+    user: RequestingUser,
+    cohortId: string,
+    query: CohortMessagesQuery,
+  ): Promise<CohortMessagePage> {
     await this.requireMember(user, cohortId);
-    const messages = await this.messageRepository.list(cohortId);
-    return messages.map(toDto);
+
+    if (query.after) {
+      const messages = await this.messageRepository.listAfter(cohortId, new Date(query.after));
+      return { messages: messages.map(toDto), hasMore: false };
+    }
+
+    const { messages, hasMore } = await this.messageRepository.listBefore(
+      cohortId,
+      query.before ? new Date(query.before) : undefined,
+      query.limit,
+    );
+    return { messages: messages.map(toDto), hasMore };
   }
 
   async send(
@@ -54,6 +70,15 @@ export class CohortMessagesService {
     return toDto(created);
   }
 
+  /// Auto-generated membership/role-change notice — called by
+  /// CohortMembersService, not exposed over HTTP. Best-effort: a cohort
+  /// that has already expired can still log the event even though human
+  /// posting is locked, since this isn't "new conversation," it's audit
+  /// trail for an action that's already happened.
+  async logSystemEvent(cohortId: string, actorId: string, body: string): Promise<void> {
+    await this.messageRepository.create(cohortId, actorId, body, true);
+  }
+
   private async requireMember(user: RequestingUser, cohortId: string) {
     const cohort = await this.cohortRepository.findById(cohortId);
     if (!cohort) throw new NotFoundException("Cohort not found");
@@ -73,6 +98,7 @@ function toDto(message: CohortMessageRecord): CohortMessageDto {
     authorName: message.author.name,
     authorAvatarUrl: message.author.avatarUrl,
     body: message.body,
+    isSystem: message.isSystem,
     createdAt: message.createdAt.toISOString(),
   };
 }

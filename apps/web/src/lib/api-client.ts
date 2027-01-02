@@ -21,6 +21,8 @@ import type {
   CertificateStatusResponse,
   CohortMember,
   CohortMessage,
+  CohortMessagePage,
+  CohortMessagesQuery,
   CohortSummary,
   CourseCurriculum,
   CourseDetail,
@@ -1492,13 +1494,20 @@ export const removeCohortMember = createServerFn({ method: "POST" })
   });
 
 export const fetchCohortMessages = createServerFn({ method: "GET" })
-  .validator((id: string) => id)
-  .handler(async ({ data: id }): Promise<CohortMessage[]> => {
-    const response = await fetch(apiUrl(`/cohorts/${id}/messages`), { headers: authHeader() });
+  .validator((input: { id: string } & CohortMessagesQuery) => input)
+  .handler(async ({ data }): Promise<CohortMessagePage> => {
+    const { id, ...query } = data;
+    const params = new URLSearchParams();
+    if (query.before) params.set("before", query.before);
+    if (query.after) params.set("after", query.after);
+    if (query.limit) params.set("limit", String(query.limit));
+    const response = await fetch(apiUrl(`/cohorts/${id}/messages?${params.toString()}`), {
+      headers: authHeader(),
+    });
     if (!response.ok) {
       throw new Error(`Fetching cohort messages failed with status ${String(response.status)}`);
     }
-    return (await response.json()) as CohortMessage[];
+    return (await response.json()) as CohortMessagePage;
   });
 
 export const sendCohortMessage = createServerFn({ method: "POST" })

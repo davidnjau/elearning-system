@@ -1,11 +1,13 @@
 import type {
   AddCohortMemberRequest,
+  CohortMessage,
   CreateCohortRequest,
   SendCohortMessageRequest,
   UpdateCohortMemberRoleRequest,
   UpdateCohortRequest,
 } from "@centop/contracts";
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
 
 import {
   addCohortMember,
@@ -20,6 +22,9 @@ import {
   updateCohort,
   updateCohortMemberRole,
 } from "../../../lib/api-client.js";
+
+const MESSAGE_PAGE_SIZE = 50;
+const POLL_INTERVAL_MS = 8000;
 
 export const cohortsQueryOptions = queryOptions({
   queryKey: ["cohorts"],
@@ -52,15 +57,94 @@ export function useCohortMembers(id: string) {
   return useQuery(cohortMembersQueryOptions(id));
 }
 
-export function cohortMessagesQueryOptions(id: string) {
-  return queryOptions({
-    queryKey: ["cohorts", id, "messages"],
-    queryFn: () => fetchCohortMessages({ data: id }),
-  });
+/// Manages a cohort's conversation as local state rather than a plain
+/// react-query cache — the access pattern (load newest page, page older
+/// history upward, poll for newer arrivals, append on send) is inherently
+/// bidirectional, and a naive "refetch the whole list on an interval"
+/// approach both re-downloads history it already has and resets whatever
+/// scroll position/page the caller had built up. Polling only ever asks
+/// for messages *after* the newest one already held, so it can only ever
+/// append, never reorder or replace what's rendered.
+interface ConversationState {
+  messages: CohortMessage[];
+  hasMore: boolean;
+  initialLoading: boolean;
+  loadingOlder: boolean;
 }
 
-export function useCohortMessages(id: string) {
-  return useQuery({ ...cohortMessagesQueryOptions(id), refetchInterval: 8000 });
+const INITIAL_CONVERSATION_STATE: ConversationState = {
+  messages: [],
+  hasMore: false,
+  initialLoading: true,
+  loadingOlder: false,
+};
+
+export function useCohortConversation(cohortId: string) {
+  const [state, setState] = useState<ConversationState>(INITIAL_CONVERSATION_STATE);
+  const latestCreatedAtRef = useRef<string | undefined>(undefined);
+
+  useEffect(() => {
+    latestCreatedAtRef.current = state.messages.at(-1)?.createdAt;
+  }, [state.messages]);
+
+  // Callers key <CohortChat> on cohortId so this hook remounts (and this
+  // effect re-runs against a fresh INITIAL_CONVERSATION_STATE) whenever the
+  // cohort changes, rather than needing a synchronous reset here.
+  useEffect(() => {
+    let cancelled = false;
+    void fetchCohortMessages({ data: { id: cohortId, limit: MESSAGE_PAGE_SIZE } }).then((page) => {
+      if (cancelled) return;
+      setState({
+        messages: page.messages,
+        hasMore: page.hasMore,
+        initialLoading: false,
+        loadingOlder: false,
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [cohortId]);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      const after = latestCreatedAtRef.current;
+      if (!after) return;
+      void fetchCohortMessages({
+        data: { id: cohortId, after, limit: MESSAGE_PAGE_SIZE },
+      }).then((page) => {
+        if (page.messages.length === 0) return;
+        setState((current) => ({
+          ...current,
+          messages: [...current.messages, ...page.messages],
+        }));
+      });
+    }, POLL_INTERVAL_MS);
+    return () => {
+      clearInterval(interval);
+    };
+  }, [cohortId]);
+
+  async function loadOlder() {
+    if (!state.hasMore || state.loadingOlder || state.messages.length === 0) return;
+    const oldest = state.messages[0]?.createdAt;
+    setState((current) => ({ ...current, loadingOlder: true }));
+    const page = await fetchCohortMessages({
+      data: { id: cohortId, before: oldest, limit: MESSAGE_PAGE_SIZE },
+    });
+    setState((current) => ({
+      messages: [...page.messages, ...current.messages],
+      hasMore: page.hasMore,
+      initialLoading: false,
+      loadingOlder: false,
+    }));
+  }
+
+  function appendSent(message: CohortMessage) {
+    setState((current) => ({ ...current, messages: [...current.messages, message] }));
+  }
+
+  return { ...state, loadOlder, appendSent };
 }
 
 function useInvalidateCohorts() {
@@ -127,12 +211,8 @@ export function useRemoveCohortMember(cohortId: string) {
 }
 
 export function useSendCohortMessage(cohortId: string) {
-  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: SendCohortMessageRequest) =>
       sendCohortMessage({ data: { id: cohortId, ...input } }),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["cohorts", cohortId, "messages"] });
-    },
   });
 }
