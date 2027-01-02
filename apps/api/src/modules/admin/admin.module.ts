@@ -58,5 +58,6 @@ import { PartnersService } from "./services/partners.service.js";
     AdminDashboardService,
     AdminDashboardRepository,
   ],
+  exports: [PartnersService, PartnerRepository, InstructorInviteService],
 })
 export class AdminModule {}

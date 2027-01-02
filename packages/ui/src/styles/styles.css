@@ -2587,6 +2587,9 @@ i {
   padding: 32px 28px;
   background: var(--card);
 }
+.auth-card-wide {
+  width: min(100%, 640px);
+}
 .auth-card-icon {
   width: 41px;
   height: 41px;

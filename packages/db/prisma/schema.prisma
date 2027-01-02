@@ -157,22 +157,26 @@ model User {
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
 
-  roles                       UserRole[]
-  instructorProfile           InstructorProfile?
-  coursesTaught               Course[]              @relation("CourseInstructor")
-  articles                    Article[]
-  sessions                    Session[]
-  enrollments                 Enrollment[]
-  lessonProgress              LessonProgress[]
-  unlockDecisions             UnlockRequest[]       @relation("UnlockRequestDecidedBy")
-  certificateDecisions        CertificateRequest[]  @relation("CertificateRequestDecidedBy")
-  instructorInvitesSent       InstructorInvite[]    @relation("InstructorInviteInvitedBy")
-  instructorAgreementsCreated InstructorAgreement[] @relation("InstructorAgreementCreatedBy")
-  whatsappLinkTokens          WhatsAppLinkToken[]
-  whatsappBroadcastsCreated   WhatsAppBroadcast[]   @relation("WhatsAppBroadcastCreatedBy")
-  passwordResetTokens         PasswordResetToken[]
-  paymentClaims               PaymentClaim[]
-  paymentClaimDecisions       PaymentClaim[]        @relation("PaymentClaimDecidedBy")
+  roles                           UserRole[]
+  instructorProfile               InstructorProfile?
+  coursesTaught                   Course[]                 @relation("CourseInstructor")
+  articles                        Article[]
+  sessions                        Session[]
+  enrollments                     Enrollment[]
+  lessonProgress                  LessonProgress[]
+  unlockDecisions                 UnlockRequest[]          @relation("UnlockRequestDecidedBy")
+  certificateDecisions            CertificateRequest[]     @relation("CertificateRequestDecidedBy")
+  instructorInvitesSent           InstructorInvite[]       @relation("InstructorInviteInvitedBy")
+  instructorAgreementsCreated     InstructorAgreement[]    @relation("InstructorAgreementCreatedBy")
+  whatsappLinkTokens              WhatsAppLinkToken[]
+  whatsappBroadcastsCreated       WhatsAppBroadcast[]      @relation("WhatsAppBroadcastCreatedBy")
+  passwordResetTokens             PasswordResetToken[]
+  paymentClaims                   PaymentClaim[]
+  paymentClaimDecisions           PaymentClaim[]           @relation("PaymentClaimDecidedBy")
+  partnershipApplicationDecisions PartnershipApplication[] @relation("PartnershipApplicationDecidedBy")
+  cohortsOwned                    Cohort[]                 @relation("CohortOwner")
+  cohortMemberships               CohortMember[]
+  cohortMessages                  CohortMessage[]
 }
 
 /// Opaque-token session store (not JWT) — tokenHash is a sha256 of the
@@ -828,4 +832,111 @@ model PaymentClaim {
 
   @@index([userId, courseId])
   @@index([status])
+}
+
+enum ApplicantType {
+  INDIVIDUAL_INSTRUCTOR
+  PARTNER_ORGANISATION
+}
+
+enum PartnershipApplicationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+/// A public "Partner with us" submission (linked from the sign-up/sign-in
+/// pages) from someone wanting to teach or bring their organisation onto
+/// CENTOP — not a User yet, since they may not have an account. Approval
+/// registers them via the existing InstructorInviteService (and, for
+/// PARTNER_ORGANISATION, a new or selected Partner row) — this table only
+/// tracks the application/decision, not the resulting account.
+model PartnershipApplication {
+  id                 String                       @id @default(uuid(7))
+  applicantType      ApplicantType
+  fullName           String
+  email              String?
+  phone              String?
+  location           String
+  linkedinOrWebsite  String?
+  background         String
+  /// Required only when applicantType is PARTNER_ORGANISATION.
+  organisationName   String?
+  expertiseAreas     String
+  experienceExamples String
+  timeCommitment     String
+  motivation         String
+  additionalInfo     String?
+  status             PartnershipApplicationStatus @default(PENDING)
+  decidedAt          DateTime?
+  decidedById        String?
+  decisionNote       String?
+  createdAt          DateTime                     @default(now())
+  updatedAt          DateTime                     @updatedAt
+
+  decidedBy User? @relation("PartnershipApplicationDecidedBy", fields: [decidedById], references: [id], onDelete: SetNull)
+
+  @@index([status])
+}
+
+enum CohortPostingPolicy {
+  ADMIN_ONLY
+  EVERYONE
+}
+
+enum CohortMemberRole {
+  ADMIN
+  MEMBER
+}
+
+/// A named group of members with its own in-app conversation — created by
+/// an instructor (who may only manage cohorts they created) or an admin
+/// (who can manage every cohort). Not tied to a course; membership is
+/// assembled manually by whoever manages the cohort. Expires at a set time,
+/// after which new messages are rejected (see CohortMessagesService).
+model Cohort {
+  id            String              @id @default(uuid(7))
+  name          String
+  description   String?
+  ownerId       String
+  postingPolicy CohortPostingPolicy @default(EVERYONE)
+  expiresAt     DateTime
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+
+  owner    User            @relation("CohortOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  members  CohortMember[]
+  messages CohortMessage[]
+
+  @@index([ownerId])
+}
+
+/// A cohort's ADMIN members are per-cohort moderators (distinct from the
+/// platform-wide ADMIN UserRole) — the owner is always added as ADMIN on
+/// creation. When postingPolicy is ADMIN_ONLY, only ADMIN members (plus the
+/// owner and platform admins) may post.
+model CohortMember {
+  id       String           @id @default(uuid(7))
+  cohortId String
+  userId   String
+  role     CohortMemberRole @default(MEMBER)
+  addedAt  DateTime         @default(now())
+
+  cohort Cohort @relation(fields: [cohortId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([cohortId, userId])
+}
+
+model CohortMessage {
+  id        String   @id @default(uuid(7))
+  cohortId  String
+  authorId  String
+  body      String
+  createdAt DateTime @default(now())
+
+  cohort Cohort @relation(fields: [cohortId], references: [id], onDelete: Cascade)
+  author User   @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([cohortId, createdAt])
 }

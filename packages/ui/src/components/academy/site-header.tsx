@@ -1,5 +1,13 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, BookOpen, GraduationCap, LogOut, ShieldCheck, UserCircle } from "lucide-react";
+import {
+  ArrowRight,
+  BookOpen,
+  GraduationCap,
+  LogOut,
+  ShieldCheck,
+  UserCircle,
+  Users,
+} from "lucide-react";
 
 import { Button } from "../ui/button.js";
 import {
@@ -77,6 +85,11 @@ export function SiteHeader({
                 <DropdownMenuItem asChild>
                   <Link to="/dashboard">
                     <BookOpen size={15} /> My learning
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link to="/cohorts">
+                    <Users size={15} /> Cohorts
                   </Link>
                 </DropdownMenuItem>
                 {user.roles.includes("INSTRUCTOR") && (

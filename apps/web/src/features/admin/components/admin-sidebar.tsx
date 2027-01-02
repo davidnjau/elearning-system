@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import {
   BookOpen,
   Building2,
+  FileText,
   GraduationCap,
   LayoutDashboard,
   MessageCircle,
@@ -14,6 +15,7 @@ import {
 
 const LINKS = [
   { to: "/admin" as const, icon: LayoutDashboard, label: "Overview" },
+  { to: "/admin/applications" as const, icon: FileText, label: "Applications" },
   { to: "/admin/instructors" as const, icon: GraduationCap, label: "Instructors" },
   { to: "/admin/learners" as const, icon: Users, label: "Learners" },
   { to: "/admin/courses" as const, icon: BookOpen, label: "Courses" },
