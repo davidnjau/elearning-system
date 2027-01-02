@@ -40,8 +40,9 @@ function SignInPage() {
     login.mutate(
       { email, password },
       {
-        onSuccess: () => {
-          void navigate({ href: search.redirect ?? "/dashboard" });
+        onSuccess: (user) => {
+          const fallback = user.roles.includes("ADMIN") ? "/admin" : "/dashboard";
+          void navigate({ href: search.redirect ?? fallback });
         },
       },
     );

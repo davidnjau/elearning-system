@@ -1,6 +1,11 @@
 import type { CohortMember } from "@centop/contracts";
 import {
   Button,
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -22,6 +27,76 @@ function roleLabel(member: CohortMember, ownerId: string): string {
   return member.role === "ADMIN" ? "Admin" : "Member";
 }
 
+function MemberDetailsDialog({
+  member,
+  ownerId,
+  onOpenChange,
+}: {
+  member: CohortMember | undefined;
+  ownerId: string;
+  onOpenChange: (open: boolean) => void;
+}) {
+  return (
+    <Dialog open={Boolean(member)} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{member?.name}</DialogTitle>
+        </DialogHeader>
+        {member && (
+          <dl className="admin-detail-meta">
+            <div>
+              <dt>Role</dt>
+              <dd>{roleLabel(member, ownerId)}</dd>
+            </div>
+            <div>
+              <dt>Added</dt>
+              <dd>{new Date(member.addedAt).toLocaleDateString()}</dd>
+            </div>
+          </dl>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function RemoveMemberDialog({
+  member,
+  onCancel,
+  onConfirm,
+  isPending,
+}: {
+  member: CohortMember | undefined;
+  onCancel: () => void;
+  onConfirm: () => void;
+  isPending: boolean;
+}) {
+  return (
+    <Dialog
+      open={Boolean(member)}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen) onCancel();
+      }}
+    >
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Remove {member?.name} from this cohort?</DialogTitle>
+        </DialogHeader>
+        <p className="feature-note">
+          They'll lose access to this cohort's conversation. This can't be undone.
+        </p>
+        <DialogFooter>
+          <Button variant="outline" onClick={onCancel}>
+            Cancel
+          </Button>
+          <Button variant="destructive" disabled={isPending} onClick={onConfirm}>
+            {isPending ? "Removing…" : "Remove from cohort"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 export function CohortMembersPanel({
   cohortId,
   ownerId,
@@ -36,6 +111,10 @@ export function CohortMembersPanel({
   const updateRole = useUpdateCohortMemberRole(cohortId);
   const removeMember = useRemoveCohortMember(cohortId);
   const [identifier, setIdentifier] = useState("");
+  const [viewingId, setViewingId] = useState<string | null>(null);
+  const [removingId, setRemovingId] = useState<string | null>(null);
+  const viewing = members?.find((member) => member.userId === viewingId);
+  const removing = members?.find((member) => member.userId === removingId);
 
   function handleAdd() {
     const value = identifier.trim();
@@ -85,19 +164,27 @@ export function CohortMembersPanel({
         <div className="dashboard-goal-list">
           {members.map((member) => (
             <div key={member.userId} className="dashboard-goal admin-instructor-row">
-              {member.avatarUrl ? (
-                <img
-                  src={member.avatarUrl}
-                  alt={member.name}
-                  className="image-upload-preview-circle"
-                />
-              ) : (
-                <InitialsAvatar name={member.name} />
-              )}
-              <div className="studio-draft-copy">
-                <label>{member.name}</label>
-                <small>{roleLabel(member, ownerId)}</small>
-              </div>
+              <button
+                type="button"
+                className="cohort-member-identity"
+                onClick={() => {
+                  setViewingId(member.userId);
+                }}
+              >
+                {member.avatarUrl ? (
+                  <img
+                    src={member.avatarUrl}
+                    alt={member.name}
+                    className="image-upload-preview-circle"
+                  />
+                ) : (
+                  <InitialsAvatar name={member.name} />
+                )}
+                <div className="studio-draft-copy">
+                  <label>{member.name}</label>
+                  <small>{roleLabel(member, ownerId)}</small>
+                </div>
+              </button>
               {member.role === "ADMIN" && (
                 <span className="approval-status admin-status-active">Admin</span>
               )}
@@ -133,7 +220,7 @@ export function CohortMembersPanel({
                     <DropdownMenuItem
                       className="text-destructive focus:text-destructive"
                       onSelect={() => {
-                        removeMember.mutate(member.userId);
+                        setRemovingId(member.userId);
                       }}
                     >
                       Remove from cohort
@@ -145,6 +232,30 @@ export function CohortMembersPanel({
           ))}
         </div>
       )}
+
+      <MemberDetailsDialog
+        member={viewing}
+        ownerId={ownerId}
+        onOpenChange={(open) => {
+          if (!open) setViewingId(null);
+        }}
+      />
+      <RemoveMemberDialog
+        member={removing}
+        isPending={removeMember.isPending}
+        onCancel={() => {
+          setRemovingId(null);
+        }}
+        onConfirm={() => {
+          if (removingId) {
+            removeMember.mutate(removingId, {
+              onSuccess: () => {
+                setRemovingId(null);
+              },
+            });
+          }
+        }}
+      />
     </div>
   );
 }

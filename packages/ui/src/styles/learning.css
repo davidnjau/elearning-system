@@ -1513,6 +1513,20 @@
   flex: 0 1 220px;
   min-width: 180px;
 }
+.cohort-member-identity {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: none;
+  padding: 0;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+}
 .admin-instructor-row {
   gap: 14px;
   /* .dashboard-goal is nowrap by default — at narrow widths this row's

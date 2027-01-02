@@ -139,20 +139,22 @@ export function CohortSettingsPanel({ cohort }: { cohort: CohortSummary }) {
           </div>
         )}
 
-        <Button
-          disabled={!name.trim() || update.isPending}
-          onClick={() => {
-            update.mutate({
-              id: cohort.id,
-              name: name.trim(),
-              description: description.trim() || null,
-              postingPolicy,
-              expiresAt: new Date(expiresAt).toISOString(),
-            });
-          }}
-        >
-          {update.isPending ? "Saving…" : "Save changes"}
-        </Button>
+        <div style={{ marginTop: 24 }}>
+          <Button
+            disabled={!name.trim() || update.isPending}
+            onClick={() => {
+              update.mutate({
+                id: cohort.id,
+                name: name.trim(),
+                description: description.trim() || null,
+                postingPolicy,
+                expiresAt: new Date(expiresAt).toISOString(),
+              });
+            }}
+          >
+            {update.isPending ? "Saving…" : "Save changes"}
+          </Button>
+        </div>
       </div>
 
       <div className="cohort-danger-zone">
