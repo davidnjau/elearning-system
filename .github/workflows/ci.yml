@@ -155,6 +155,23 @@ jobs:
       - uses: webfactory/ssh-agent@v0.10.0
         with:
           ssh-private-key: ${{ secrets.DEPLOY_SSH_KEY }}
+      # .env lives only as the PROD_ENV_FILE secret now, not as a hand-edited
+      # file nobody tracks changes to — every deploy rewrites it from here.
+      # Written to a .new path and only swapped in once confirmed non-empty,
+      # with the previous file kept as .env.bak, so a bad/empty secret value
+      # can never silently wipe out a working production .env.
+      - name: Write production .env from secret
+        env:
+          PROD_ENV_FILE: ${{ secrets.PROD_ENV_FILE }}
+        run: |
+          ssh -o StrictHostKeyChecking=accept-new "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" \
+            'cat > /opt/centop/.env.new' <<< "$PROD_ENV_FILE"
+          ssh -o StrictHostKeyChecking=accept-new "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" '
+            set -euo pipefail
+            test -s /opt/centop/.env.new
+            [ -f /opt/centop/.env ] && cp /opt/centop/.env /opt/centop/.env.bak
+            mv /opt/centop/.env.new /opt/centop/.env
+          '
       - name: Deploy over SSH
         run: |
           ssh -o StrictHostKeyChecking=accept-new "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" '

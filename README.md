@@ -71,11 +71,21 @@ docker compose up --build
 
 ### Automatic (GitHub Actions)
 
-`.github/workflows/ci.yml`'s `docker-build`/`deploy` jobs run on every push to `main`: build & push `api`/`worker`/`web` images to GHCR, then SSH into the VPS and `pull` + `up -d` + `prisma migrate deploy`. No build happens on the VPS itself. Needs three repo secrets already configured: `VPS_HOST`, `VPS_USER`, `DEPLOY_SSH_KEY` (a dedicated deploy-only key, separate from any key used for interactive access).
+`.github/workflows/ci.yml`'s `docker-build`/`deploy` jobs run on every push to `main`: build & push `api`/`worker`/`web` images to GHCR, then SSH into the VPS, regenerate `/opt/centop/.env` from the `PROD_ENV_FILE` secret, and `pull` + `up -d` + `prisma migrate deploy`. No build happens on the VPS itself. Needs four repo secrets already configured: `VPS_HOST`, `VPS_USER`, `DEPLOY_SSH_KEY` (a dedicated deploy-only key, separate from any key used for interactive access), and `PROD_ENV_FILE`.
+
+### Production secrets (`PROD_ENV_FILE`)
+
+The VPS's `.env` is no longer a hand-edited file that only exists on the server — it's regenerated on every deploy from the `PROD_ENV_FILE` GitHub Actions secret, which holds the entire file's contents as one blob (same format as `.env.example`, just with real values). To rotate or add a value:
+
+1. Update the value locally (or have someone with VPS access `cat /opt/centop/.env` to get the current full contents).
+2. `gh secret set PROD_ENV_FILE --repo davidnjau/elearning-system` and paste/pipe in the complete, updated file — it's all-or-nothing, not a per-variable diff.
+3. Push to `main` (or re-run the `deploy` job) to roll it out.
+
+The deploy step writes to a `.new` path first and only swaps it into place once confirmed non-empty, keeping the previous file as `.env.bak` — a bad secret value can't silently wipe out a working `.env`.
 
 ### First-time server setup
 
-`deploy/bootstrap-server.sh` captures everything a fresh Ubuntu/Debian VPS needs — Docker install, firewall (22/80/443 only), repo clone. Run it once on a new box, then fill in `.env` with real secrets (see its own printed instructions) and point your domain's DNS at the server.
+`deploy/bootstrap-server.sh` captures everything a fresh Ubuntu/Debian VPS needs — Docker install, firewall (22/80/443 only), repo clone. Run it once on a new box, then set the `PROD_ENV_FILE` secret (see above) so the first deploy can write `/opt/centop/.env`, and point your domain's DNS at the server.
 
 ### Manual deploy (fallback, or a from-scratch box before CI/CD is wired up)
 
