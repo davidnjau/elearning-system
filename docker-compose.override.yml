@@ -43,3 +43,29 @@ services:
   web:
     ports:
       - "3000:3000"
+
+  # Local-only DB GUI — exists solely in this override file, never loaded in
+  # production (docker-compose.prod.yml has no pgAdmin service at all, so
+  # there's nothing to accidentally expose on the VPS). Connect to the
+  # "postgres" service by its compose hostname, port 5432 (its internal
+  # port, not the host-shifted 5435 above) — user/password/db from
+  # POSTGRES_USER/POSTGRES_PASSWORD/POSTGRES_DB in .env, same as the api
+  # service already uses.
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    restart: unless-stopped
+    depends_on:
+      - postgres
+    environment:
+      # Server mode (the image's own default — left implicit rather than set
+      # to "False" here) is what makes these two vars the real login: desktop
+      # mode skips authentication entirely and ignores them.
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_DEFAULT_EMAIL:-admin@centop.dev}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD:-centop-dev-2026}
+    ports:
+      - "5050:80"
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+
+volumes:
+  pgadmin_data:
