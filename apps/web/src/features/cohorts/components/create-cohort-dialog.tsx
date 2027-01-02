@@ -8,30 +8,49 @@ import {
   DialogTitle,
   Textarea,
 } from "@centop/ui";
-import { Plus } from "lucide-react";
 import { useState } from "react";
 
 import { useCreateCohort } from "../hooks/use-cohorts.js";
 
-function defaultExpiry(): string {
+type ExpiryPreset = "30" | "90" | "custom";
+
+function addDays(days: number): Date {
   const date = new Date();
-  date.setDate(date.getDate() + 30);
-  return date.toISOString().slice(0, 16);
+  date.setDate(date.getDate() + days);
+  return date;
 }
 
-export function CreateCohortDialog() {
-  const [open, setOpen] = useState(false);
+function toDateInputValue(date: Date): string {
+  return date.toISOString().slice(0, 10);
+}
+
+export function CreateCohortDialog({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [postingPolicy, setPostingPolicy] = useState<CohortPostingPolicy>("EVERYONE");
-  const [expiresAt, setExpiresAt] = useState(defaultExpiry);
+  const [expiryPreset, setExpiryPreset] = useState<ExpiryPreset>("30");
+  const [customDate, setCustomDate] = useState(() => toDateInputValue(addDays(30)));
   const create = useCreateCohort();
+
+  const expiryDate =
+    expiryPreset === "30"
+      ? addDays(30)
+      : expiryPreset === "90"
+        ? addDays(90)
+        : new Date(customDate);
 
   function reset() {
     setName("");
     setDescription("");
     setPostingPolicy("EVERYONE");
-    setExpiresAt(defaultExpiry());
+    setExpiryPreset("30");
+    setCustomDate(toDateInputValue(addDays(30)));
     create.reset();
   }
 
@@ -39,21 +58,15 @@ export function CreateCohortDialog() {
     <Dialog
       open={open}
       onOpenChange={(nextOpen) => {
-        setOpen(nextOpen);
+        onOpenChange(nextOpen);
         if (!nextOpen) reset();
       }}
     >
-      <Button
-        onClick={() => {
-          setOpen(true);
-        }}
-      >
-        <Plus size={15} /> New cohort
-      </Button>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>New cohort</DialogTitle>
         </DialogHeader>
+        <p className="feature-note">Only the name is required. You can change everything later.</p>
 
         <label className="builder-field">
           Name
@@ -74,34 +87,94 @@ export function CreateCohortDialog() {
             onChange={(event) => {
               setDescription(event.target.value);
             }}
+            placeholder="What is this cohort for?"
           />
         </label>
 
-        <div className="admin-field-row">
-          <label className="builder-field">
-            Who can post
-            <select
-              className="builder-select"
-              value={postingPolicy}
-              onChange={(event) => {
-                setPostingPolicy(event.target.value as CohortPostingPolicy);
-              }}
-            >
-              <option value="EVERYONE">Everyone in the cohort</option>
-              <option value="ADMIN_ONLY">Cohort admins only</option>
-            </select>
-          </label>
-          <label className="builder-field">
-            Expires
+        <div className="cert-radio-group" role="radiogroup" aria-label="Who can post">
+          <label className="cert-radio">
             <input
-              type="datetime-local"
-              value={expiresAt}
-              onChange={(event) => {
-                setExpiresAt(event.target.value);
+              type="radio"
+              name="postingPolicy"
+              aria-label="Everyone"
+              checked={postingPolicy === "EVERYONE"}
+              onChange={() => {
+                setPostingPolicy("EVERYONE");
               }}
             />
+            <span>
+              <strong>Everyone</strong>
+              <p>All members can send messages</p>
+            </span>
+          </label>
+          <label className="cert-radio">
+            <input
+              type="radio"
+              name="postingPolicy"
+              aria-label="Admins only"
+              checked={postingPolicy === "ADMIN_ONLY"}
+              onChange={() => {
+                setPostingPolicy("ADMIN_ONLY");
+              }}
+            />
+            <span>
+              <strong>Admins only</strong>
+              <p>Members can read, admins post</p>
+            </span>
           </label>
         </div>
+
+        <span className="builder-field-label">Expires</span>
+        <div className="cohort-expiry-presets">
+          <Button
+            type="button"
+            variant={expiryPreset === "30" ? "default" : "outline"}
+            size="sm"
+            onClick={() => {
+              setExpiryPreset("30");
+            }}
+          >
+            30 days
+          </Button>
+          <Button
+            type="button"
+            variant={expiryPreset === "90" ? "default" : "outline"}
+            size="sm"
+            onClick={() => {
+              setExpiryPreset("90");
+            }}
+          >
+            90 days
+          </Button>
+          <Button
+            type="button"
+            variant={expiryPreset === "custom" ? "default" : "outline"}
+            size="sm"
+            onClick={() => {
+              setExpiryPreset("custom");
+            }}
+          >
+            Pick a date
+          </Button>
+        </div>
+        {expiryPreset === "custom" && (
+          <input
+            type="date"
+            value={customDate}
+            min={toDateInputValue(new Date())}
+            onChange={(event) => {
+              setCustomDate(event.target.value);
+            }}
+          />
+        )}
+        <p className="feature-note">
+          Ends on{" "}
+          {expiryDate.toLocaleDateString("en-GB", {
+            day: "numeric",
+            month: "short",
+            year: "numeric",
+          })}
+        </p>
 
         {create.isError && (
           <div className="auth-card-error" role="alert">
@@ -110,19 +183,28 @@ export function CreateCohortDialog() {
         )}
 
         <DialogFooter>
+          <span className="cohort-dialog-hint">{!name.trim() && "Add a name to continue"}</span>
           <Button
-            disabled={!name.trim() || !expiresAt || create.isPending}
+            variant="outline"
+            onClick={() => {
+              onOpenChange(false);
+            }}
+          >
+            Cancel
+          </Button>
+          <Button
+            disabled={!name.trim() || create.isPending}
             onClick={() => {
               create.mutate(
                 {
                   name: name.trim(),
                   description: description.trim() || undefined,
                   postingPolicy,
-                  expiresAt: new Date(expiresAt).toISOString(),
+                  expiresAt: expiryDate.toISOString(),
                 },
                 {
                   onSuccess: () => {
-                    setOpen(false);
+                    onOpenChange(false);
                     reset();
                   },
                 },

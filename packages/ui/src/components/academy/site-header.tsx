@@ -6,7 +6,7 @@ import {
   LogOut,
   ShieldCheck,
   UserCircle,
-  Users,
+  Users2,
 } from "lucide-react";
 
 import { Button } from "../ui/button.js";
@@ -87,15 +87,17 @@ export function SiteHeader({
                     <BookOpen size={15} /> My learning
                   </Link>
                 </DropdownMenuItem>
-                <DropdownMenuItem asChild>
-                  <Link to="/cohorts">
-                    <Users size={15} /> Cohorts
-                  </Link>
-                </DropdownMenuItem>
                 {user.roles.includes("INSTRUCTOR") && (
                   <DropdownMenuItem asChild>
                     <Link to="/teach">
                       <GraduationCap size={15} /> Instructor studio
+                    </Link>
+                  </DropdownMenuItem>
+                )}
+                {user.roles.includes("INSTRUCTOR") && !user.roles.includes("ADMIN") && (
+                  <DropdownMenuItem asChild>
+                    <Link to="/cohorts">
+                      <Users2 size={15} /> Cohorts
                     </Link>
                   </DropdownMenuItem>
                 )}

@@ -48,8 +48,7 @@ export function SiteFooter({ onNewsletterSubmit, platformName, platformLogoUrl }
         <div className="footer-links">
           <strong>Academy</strong>
           <a href="/#our-story">Our approach</a>
-          <a href="mailto:hello@centop.example">Get in touch</a>
-          <a href="mailto:partners@centop.example">Partner with us</a>
+          <Link to="/partner-with-us">Partner with us</Link>
         </div>
         <div className="footer-newsletter">
           <strong>A little learning in your inbox.</strong>
