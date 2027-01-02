@@ -8,7 +8,7 @@ import {
   DialogTitle,
   Textarea,
 } from "@centop/ui";
-import { CheckCircle2, Search } from "lucide-react";
+import { CheckCircle2, Eye, Search } from "lucide-react";
 import { useState } from "react";
 
 import { useAdminPaymentClaims, useDecidePaymentClaim } from "../hooks/use-admin-payment-claims.js";
@@ -28,6 +28,60 @@ const TABS: { value: PaymentClaimStatus; label: string }[] = [
   { value: "APPROVED", label: "Approved" },
   { value: "REJECTED", label: "Rejected" },
 ];
+
+function ClaimDetailsDialog({
+  claim,
+  onOpenChange,
+}: {
+  claim: AdminPaymentClaim | undefined;
+  onOpenChange: (open: boolean) => void;
+}) {
+  return (
+    <Dialog open={Boolean(claim)} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{claim?.learnerName}</DialogTitle>
+        </DialogHeader>
+        {claim && (
+          <dl className="admin-detail-meta">
+            <div>
+              <dt>Course</dt>
+              <dd>{claim.courseTitle}</dd>
+            </div>
+            <div>
+              <dt>Amount</dt>
+              <dd>{formatKsh(claim.amountKsh)}</dd>
+            </div>
+            <div>
+              <dt>Account number</dt>
+              <dd>{claim.accountNumber}</dd>
+            </div>
+            <div>
+              <dt>M-Pesa reference</dt>
+              <dd>{claim.mpesaReference ?? "—"}</dd>
+            </div>
+            <div>
+              <dt>Date</dt>
+              <dd>
+                {new Date(
+                  claim.decidedAt ?? claim.submittedAt ?? claim.createdAt,
+                ).toLocaleDateString()}
+              </dd>
+            </div>
+            <div>
+              <dt>Status</dt>
+              <dd>{statusLabel(claim)}</dd>
+            </div>
+            <div>
+              <dt>Remark</dt>
+              <dd>{claim.decisionNote ?? "—"}</dd>
+            </div>
+          </dl>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
 
 function RejectDialog({
   claim,
@@ -92,7 +146,9 @@ export function AdminPaymentClaimsTable() {
   const { data, isFetching } = useAdminPaymentClaims({ status, search: search || undefined });
   const decide = useDecidePaymentClaim();
   const [rejectingId, setRejectingId] = useState<string | null>(null);
+  const [viewingId, setViewingId] = useState<string | null>(null);
   const rejecting = data?.claims.find((claim) => claim.id === rejectingId);
+  const viewing = data?.claims.find((claim) => claim.id === viewingId);
 
   return (
     <div className="admin-panel">
@@ -165,59 +221,60 @@ export function AdminPaymentClaimsTable() {
           <table className="admin-table">
             <thead>
               <tr>
+                <th>#</th>
                 <th>Learner</th>
                 <th>Course</th>
-                <th>Account number</th>
                 <th>Amount</th>
-                <th>M-Pesa reference</th>
-                <th>Date</th>
                 <th>Status</th>
-                <th>Remark</th>
-                {status === "PENDING" && <th>Actions</th>}
+                <th>Actions</th>
               </tr>
             </thead>
             <tbody>
-              {data.claims.map((claim) => (
+              {data.claims.map((claim, index) => (
                 <tr key={claim.id}>
+                  <td>{index + 1}</td>
                   <td>{claim.learnerName}</td>
                   <td>{claim.courseTitle}</td>
-                  <td>{claim.accountNumber}</td>
                   <td>{formatKsh(claim.amountKsh)}</td>
-                  <td>{claim.mpesaReference ?? "—"}</td>
-                  <td>
-                    {new Date(
-                      claim.decidedAt ?? claim.submittedAt ?? claim.createdAt,
-                    ).toLocaleDateString()}
-                  </td>
                   <td>
                     <span className="approval-status">{statusLabel(claim)}</span>
                   </td>
-                  <td>{claim.decisionNote ?? "—"}</td>
-                  {status === "PENDING" && (
-                    <td>
-                      <div className="approval-actions">
-                        <Button
-                          size="sm"
-                          disabled={!claim.mpesaReference || decide.isPending}
-                          onClick={() => {
-                            decide.mutate({ id: claim.id, decision: "approve" });
-                          }}
-                        >
-                          Approve
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={decide.isPending}
-                          onClick={() => {
-                            setRejectingId(claim.id);
-                          }}
-                        >
-                          Reject
-                        </Button>
-                      </div>
-                    </td>
-                  )}
+                  <td>
+                    <div className="approval-actions">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setViewingId(claim.id);
+                        }}
+                      >
+                        <Eye size={14} /> View
+                      </Button>
+                      {status === "PENDING" && (
+                        <>
+                          <Button
+                            size="sm"
+                            disabled={!claim.mpesaReference || decide.isPending}
+                            onClick={() => {
+                              decide.mutate({ id: claim.id, decision: "approve" });
+                            }}
+                          >
+                            Approve
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={decide.isPending}
+                            onClick={() => {
+                              setRejectingId(claim.id);
+                            }}
+                          >
+                            Reject
+                          </Button>
+                        </>
+                      )}
+                    </div>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -235,6 +292,12 @@ export function AdminPaymentClaimsTable() {
             decide.mutate({ id: rejectingId, decision: "reject", note });
           }
           setRejectingId(null);
+        }}
+      />
+      <ClaimDetailsDialog
+        claim={viewing}
+        onOpenChange={(open) => {
+          if (!open) setViewingId(null);
         }}
       />
     </div>

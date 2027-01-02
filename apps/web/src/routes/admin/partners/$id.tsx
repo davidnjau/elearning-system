@@ -50,7 +50,7 @@ function AdminPartnerDetailPage() {
             </p>
           </div>
         </div>
-        <dl className="partner-detail-meta">
+        <dl className="admin-detail-meta">
           <div>
             <dt>Status</dt>
             <dd>{partner.isActive ? "Active" : "Deactivated"}</dd>

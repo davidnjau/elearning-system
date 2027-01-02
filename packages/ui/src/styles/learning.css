@@ -1480,6 +1480,21 @@
   gap: 12px;
   align-items: end;
 }
+.admin-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.admin-filter-row .admin-search-field {
+  flex: 1 1 260px;
+  margin-bottom: 0;
+}
+.admin-sort-field {
+  flex: 0 1 220px;
+  min-width: 180px;
+}
 .admin-instructor-row {
   gap: 14px;
   /* .dashboard-goal is nowrap by default — at narrow widths this row's
@@ -1614,21 +1629,34 @@
 .admin-detail-header .admin-partner-swatch {
   margin-left: 0;
 }
-.partner-detail-meta {
+.admin-detail-meta {
   display: flex;
-  gap: 28px;
+  flex-wrap: wrap;
+  gap: 20px 28px;
   margin-top: 18px;
   padding-top: 18px;
   border-top: 1px solid var(--border);
 }
-.partner-detail-meta dt {
+.admin-detail-meta > div {
+  flex: 1 1 130px;
+}
+.admin-detail-meta dt {
   font-size: 11px;
   color: var(--muted-foreground);
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
-.partner-detail-meta dd {
+.admin-detail-meta dd {
   margin: 4px 0 0;
+  font-weight: 650;
+}
+.dashboard-goal-index {
+  flex-shrink: 0;
+  align-self: flex-start;
+  margin-top: 3px;
+  min-width: 18px;
+  color: var(--muted-foreground);
+  font-size: 12px;
   font-weight: 650;
 }
 .admin-detail-section {
@@ -1828,6 +1856,42 @@
 .admin-shell-nav a.is-active svg {
   color: var(--primary);
 }
+.admin-shell-nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.admin-shell-nav-group-trigger {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: var(--radius);
+  font-size: 13px;
+  font-weight: 620;
+  color: var(--muted-foreground);
+  width: 100%;
+}
+.admin-shell-nav-group-trigger:hover {
+  background: var(--muted);
+}
+.admin-shell-nav-group-trigger svg:first-child {
+  flex-shrink: 0;
+}
+.admin-shell-nav-group-trigger svg:last-child {
+  margin-left: auto;
+  flex-shrink: 0;
+  transition: transform 0.15s ease;
+}
+.admin-shell-nav-group-trigger svg:last-child.is-open {
+  transform: rotate(180deg);
+}
+.admin-shell-nav-group-items {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-left: 14px;
+}
 .admin-shell-content {
   flex: 1;
   min-width: 0;
@@ -1853,4 +1917,147 @@
 }
 .admin-invite-terms p {
   margin-top: 4px;
+}
+
+/* Cohorts — card-grid list, distinct from the admin row-list pattern since
+   cohorts are browsed by both instructors and learners outside /admin. */
+.cohort-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin: 20px 0 24px;
+}
+.cohort-search-field {
+  flex: 1 1 220px;
+  max-width: 320px;
+  min-height: 38px;
+  border: 1px solid var(--input);
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 14px;
+  background: var(--background);
+  color: var(--foreground);
+}
+.cohort-filter-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cohort-filter-pills button {
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 8px 16px;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--foreground);
+  background: var(--background);
+}
+.cohort-filter-pills button.is-active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-foreground);
+}
+.cohort-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+}
+.cohort-card {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--card);
+  padding: 20px;
+}
+.cohort-card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.cohort-card-header strong {
+  font-family: var(--font-display);
+  font-size: 17px;
+}
+.cohort-card-description {
+  margin: 8px 0 0;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.cohort-card-meta {
+  margin-top: 10px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.cohort-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.cohort-card-footer a {
+  font-weight: 700;
+  color: var(--primary);
+}
+.cohort-card-create {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 140px;
+  border: 1px dashed var(--border);
+  border-radius: 14px;
+  text-align: center;
+  color: var(--foreground);
+  font-weight: 700;
+}
+.cohort-card-create small {
+  color: var(--muted-foreground);
+  font-weight: 500;
+}
+.cohort-card-create span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.builder-field-label {
+  display: block;
+  margin-top: 4px;
+  color: var(--foreground);
+  font-size: 12px;
+  font-weight: 650;
+}
+.cohort-expiry-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+.cohort-dialog-hint {
+  margin-right: auto;
+  align-self: center;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.admin-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 14px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  font-weight: 650;
+}
+.admin-back-link:hover {
+  color: var(--foreground);
 }

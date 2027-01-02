@@ -72,7 +72,7 @@ function AdminCoursesPage() {
           ))}
         </div>
 
-        <div className="admin-field-row">
+        <div className="admin-filter-row">
           <label className="builder-field admin-search-field">
             Search by title
             <input
@@ -83,9 +83,10 @@ function AdminCoursesPage() {
               placeholder="Search courses…"
             />
           </label>
-          <label className="builder-field">
+          <label className="builder-field admin-sort-field">
             Price
             <select
+              className="builder-select"
               value={priceFilter}
               onChange={(event) => {
                 setPriceFilter(event.target.value as AdminCoursePriceFilter | "all");

@@ -1,5 +1,11 @@
 import type { AdminInstructorSummary } from "@centop/contracts";
 import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -7,7 +13,8 @@ import {
   InitialsAvatar,
 } from "@centop/ui";
 import { Link } from "@tanstack/react-router";
-import { MoreHorizontal } from "lucide-react";
+import { Eye, MoreHorizontal } from "lucide-react";
+import { useState } from "react";
 
 import { useUpdateInstructorStatus } from "../hooks/use-admin-instructors.js";
 
@@ -31,11 +38,77 @@ export function commissionLabel(instructor: {
   return `${(instructor.commissionBps / 100).toFixed(1).replace(/\.0$/, "")}%`;
 }
 
-function InstructorRow({ instructor }: { instructor: AdminInstructorSummary }) {
+function InstructorDetailsDialog({
+  instructor,
+  onOpenChange,
+}: {
+  instructor: AdminInstructorSummary | undefined;
+  onOpenChange: (open: boolean) => void;
+}) {
+  return (
+    <Dialog open={Boolean(instructor)} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{instructor?.name}</DialogTitle>
+        </DialogHeader>
+        {instructor && (
+          <dl className="admin-detail-meta">
+            <div>
+              <dt>Affiliation</dt>
+              <dd>{AFFILIATION_LABEL[instructor.affiliationType] ?? instructor.affiliationType}</dd>
+            </div>
+            {instructor.partnerName && (
+              <div>
+                <dt>Partner</dt>
+                <dd>{instructor.partnerName}</dd>
+              </div>
+            )}
+            <div>
+              <dt>Commission</dt>
+              <dd>{commissionLabel(instructor)}</dd>
+            </div>
+            <div>
+              <dt>Payout frequency</dt>
+              <dd>{FREQUENCY_LABEL[instructor.frequency]}</dd>
+            </div>
+            <div>
+              <dt>Courses</dt>
+              <dd>{instructor.courseCount}</dd>
+            </div>
+            <div>
+              <dt>Status</dt>
+              <dd>{instructor.status.toLowerCase().replace("_", " ")}</dd>
+            </div>
+          </dl>
+        )}
+        <DialogFooter>
+          {instructor && (
+            <Button variant="outline" asChild>
+              <Link to="/admin/instructors/$id" params={{ id: instructor.userId }}>
+                Full profile & agreements
+              </Link>
+            </Button>
+          )}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function InstructorRow({
+  instructor,
+  index,
+  onView,
+}: {
+  instructor: AdminInstructorSummary;
+  index: number;
+  onView: () => void;
+}) {
   const updateStatus = useUpdateInstructorStatus();
 
   return (
     <div className="dashboard-goal admin-instructor-row">
+      <span className="dashboard-goal-index">{index + 1}.</span>
       {instructor.avatarUrl ? (
         <img
           src={instructor.avatarUrl}
@@ -46,11 +119,7 @@ function InstructorRow({ instructor }: { instructor: AdminInstructorSummary }) {
         <InitialsAvatar name={instructor.name} />
       )}
       <div className="studio-draft-copy">
-        <label>
-          <Link to="/admin/instructors/$id" params={{ id: instructor.userId }}>
-            {instructor.name}
-          </Link>
-        </label>
+        <label>{instructor.name}</label>
         <small>
           {AFFILIATION_LABEL[instructor.affiliationType] ?? instructor.affiliationType}
           {instructor.partnerName ? ` · ${instructor.partnerName}` : ""} ·{" "}
@@ -63,6 +132,9 @@ function InstructorRow({ instructor }: { instructor: AdminInstructorSummary }) {
       <span className={`approval-status admin-status-${instructor.status.toLowerCase()}`}>
         {instructor.status.toLowerCase().replace("_", " ")}
       </span>
+      <Button variant="outline" size="sm" onClick={onView}>
+        <Eye size={14} /> View
+      </Button>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <button
@@ -74,11 +146,6 @@ function InstructorRow({ instructor }: { instructor: AdminInstructorSummary }) {
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuItem asChild>
-            <Link to="/admin/instructors/$id" params={{ id: instructor.userId }}>
-              View details
-            </Link>
-          </DropdownMenuItem>
           {instructor.status !== "ACTIVE" && (
             <DropdownMenuItem
               onSelect={() => {
@@ -114,15 +181,31 @@ function InstructorRow({ instructor }: { instructor: AdminInstructorSummary }) {
 }
 
 export function InstructorList({ instructors }: { instructors: AdminInstructorSummary[] }) {
+  const [viewingId, setViewingId] = useState<string | null>(null);
+  const viewing = instructors.find((instructor) => instructor.userId === viewingId);
+
   if (instructors.length === 0) {
     return <p className="feature-note">No instructors match these filters yet.</p>;
   }
 
   return (
     <div className="dashboard-goal-list">
-      {instructors.map((instructor) => (
-        <InstructorRow key={instructor.userId} instructor={instructor} />
+      {instructors.map((instructor, index) => (
+        <InstructorRow
+          key={instructor.userId}
+          instructor={instructor}
+          index={index}
+          onView={() => {
+            setViewingId(instructor.userId);
+          }}
+        />
       ))}
+      <InstructorDetailsDialog
+        instructor={viewing}
+        onOpenChange={(open) => {
+          if (!open) setViewingId(null);
+        }}
+      />
     </div>
   );
 }

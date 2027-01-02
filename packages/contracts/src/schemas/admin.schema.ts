@@ -45,7 +45,13 @@ export const PartnerSchema = z.object({
 export type Partner = z.infer<typeof PartnerSchema>;
 
 export const PartnerListQuerySchema = z.object({
-  isActive: z.coerce.boolean().optional(),
+  // z.coerce.boolean() treats ANY non-empty string — including the literal
+  // "false" a query param serializes to — as true. Parse the two real
+  // query-string values explicitly instead.
+  isActive: z
+    .enum(["true", "false"])
+    .transform((value) => value === "true")
+    .optional(),
   search: z.string().optional(),
 });
 export type PartnerListQuery = z.infer<typeof PartnerListQuerySchema>;

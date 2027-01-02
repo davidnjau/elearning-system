@@ -68,7 +68,7 @@ function AdminLearnersPage() {
           ))}
         </div>
 
-        <div className="admin-field-row">
+        <div className="admin-filter-row">
           <label className="builder-field admin-search-field">
             Search by name
             <input
@@ -79,9 +79,10 @@ function AdminLearnersPage() {
               placeholder="Search learners…"
             />
           </label>
-          <label className="builder-field">
+          <label className="builder-field admin-sort-field">
             Sort by
             <select
+              className="builder-select"
               value={sort}
               onChange={(event) => {
                 setSort(event.target.value as AdminLearnerSort);
