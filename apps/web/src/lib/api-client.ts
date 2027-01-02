@@ -1,6 +1,7 @@
 import type {
   AcceptInviteRequest,
   AccountSummary,
+  AddCohortMemberRequest,
   AdminCourseListQuery,
   AdminCourseSummary,
   AdminDashboardResponse,
@@ -11,11 +12,16 @@ import type {
   AdminLearnerDetail,
   AdminLearnerListQuery,
   AdminLearnerSummary,
+  AdminPartnershipApplicationListQuery,
   AdminPaymentClaimListQuery,
   AdminPaymentClaimListResponse,
   ApprovalsInboxResponse,
+  ApprovePartnershipApplicationRequest,
   AuthSessionResponse,
   CertificateStatusResponse,
+  CohortMember,
+  CohortMessage,
+  CohortSummary,
   CourseCurriculum,
   CourseDetail,
   CourseListQuery,
@@ -23,6 +29,7 @@ import type {
   CourseOutline,
   CourseStatus,
   CreateBroadcastRequest,
+  CreateCohortRequest,
   DashboardResponse,
   EnrollResponse,
   ForgotPasswordRequest,
@@ -42,11 +49,14 @@ import type {
   Partner,
   PartnerInput,
   PartnerListQuery,
+  PartnershipApplication,
   PaymentInstructions,
   PlatformSettingsValue,
   PromoteInstructorRequest,
   RegisterRequest,
+  RejectPartnershipApplicationRequest,
   ResetPasswordRequest,
+  SendCohortMessageRequest,
   StartQuizAttemptResponse,
   StudioCourse,
   StudioCourseInput,
@@ -56,7 +66,10 @@ import type {
   StudioModulePatch,
   StudioValidationIssue,
   SetWhatsAppLinkNumberRequest,
+  SubmitPartnershipApplicationRequest,
   SubmitQuizAttemptResponse,
+  UpdateCohortMemberRoleRequest,
+  UpdateCohortRequest,
   UpdateNotificationPreferenceRequest,
   UpdatePlatformSettingsRequest,
   UpdateProfileRequest,
@@ -1296,4 +1309,209 @@ export const setWhatsAppLinkNumber = createServerFn({ method: "POST" })
       throw new Error((await parseErrorDetail(response)) ?? "Could not save the number");
     }
     return (await response.json()) as WhatsAppLinkNumberValue;
+  });
+
+// ---------------------------------------------------------------------------
+// Partnership applications ("Partner with us")
+// ---------------------------------------------------------------------------
+
+export const submitPartnershipApplication = createServerFn({ method: "POST" })
+  .validator((input: SubmitPartnershipApplicationRequest) => input)
+  .handler(async ({ data }): Promise<{ id: string }> => {
+    const response = await fetch(apiUrl("/applications"), {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    if (!response.ok) {
+      throw new Error((await parseErrorDetail(response)) ?? "Could not submit your application");
+    }
+    return (await response.json()) as { id: string };
+  });
+
+export const fetchAdminPartnershipApplications = createServerFn({ method: "GET" })
+  .validator((query: AdminPartnershipApplicationListQuery) => query)
+  .handler(async ({ data }): Promise<PartnershipApplication[]> => {
+    const params = new URLSearchParams();
+    params.set("status", data.status);
+    if (data.search) params.set("search", data.search);
+    const response = await fetch(apiUrl(`/admin/applications?${params.toString()}`), {
+      headers: authHeader(),
+    });
+    if (!response.ok) {
+      throw new Error(`Fetching applications failed with status ${String(response.status)}`);
+    }
+    return (await response.json()) as PartnershipApplication[];
+  });
+
+export const approvePartnershipApplication = createServerFn({ method: "POST" })
+  .validator((input: { id: string } & ApprovePartnershipApplicationRequest) => input)
+  .handler(async ({ data }): Promise<PartnershipApplication> => {
+    const { id, ...body } = data;
+    const response = await fetch(apiUrl(`/admin/applications/${id}/approve`), {
+      method: "POST",
+      headers: { "content-type": "application/json", ...authHeader() },
+      body: JSON.stringify(body),
+    });
+    if (!response.ok) {
+      throw new Error((await parseErrorDetail(response)) ?? "Could not approve this application");
+    }
+    return (await response.json()) as PartnershipApplication;
+  });
+
+export const rejectPartnershipApplication = createServerFn({ method: "POST" })
+  .validator((input: { id: string } & RejectPartnershipApplicationRequest) => input)
+  .handler(async ({ data }): Promise<PartnershipApplication> => {
+    const { id, ...body } = data;
+    const response = await fetch(apiUrl(`/admin/applications/${id}/reject`), {
+      method: "POST",
+      headers: { "content-type": "application/json", ...authHeader() },
+      body: JSON.stringify(body),
+    });
+    if (!response.ok) {
+      throw new Error((await parseErrorDetail(response)) ?? "Could not reject this application");
+    }
+    return (await response.json()) as PartnershipApplication;
+  });
+
+// ---------------------------------------------------------------------------
+// Cohorts
+// ---------------------------------------------------------------------------
+
+export const fetchCohorts = createServerFn({ method: "GET" }).handler(
+  async (): Promise<CohortSummary[]> => {
+    const response = await fetch(apiUrl("/cohorts"), { headers: authHeader() });
+    if (!response.ok) {
+      throw new Error(`Fetching cohorts failed with status ${String(response.status)}`);
+    }
+    return (await response.json()) as CohortSummary[];
+  },
+);
+
+export const createCohort = createServerFn({ method: "POST" })
+  .validator((input: CreateCohortRequest) => input)
+  .handler(async ({ data }): Promise<CohortSummary> => {
+    const response = await fetch(apiUrl("/cohorts"), {
+      method: "POST",
+      headers: { "content-type": "application/json", ...authHeader() },
+      body: JSON.stringify(data),
+    });
+    if (!response.ok) {
+      throw new Error((await parseErrorDetail(response)) ?? "Could not create this cohort");
+    }
+    return (await response.json()) as CohortSummary;
+  });
+
+export const fetchCohort = createServerFn({ method: "GET" })
+  .validator((id: string) => id)
+  .handler(async ({ data: id }): Promise<CohortSummary> => {
+    const response = await fetch(apiUrl(`/cohorts/${id}`), { headers: authHeader() });
+    if (!response.ok) {
+      throw new Error(`Fetching cohort "${id}" failed with status ${String(response.status)}`);
+    }
+    return (await response.json()) as CohortSummary;
+  });
+
+export const updateCohort = createServerFn({ method: "POST" })
+  .validator((input: { id: string } & UpdateCohortRequest) => input)
+  .handler(async ({ data }): Promise<CohortSummary> => {
+    const { id, ...body } = data;
+    const response = await fetch(apiUrl(`/cohorts/${id}`), {
+      method: "PATCH",
+      headers: { "content-type": "application/json", ...authHeader() },
+      body: JSON.stringify(body),
+    });
+    if (!response.ok) {
+      throw new Error((await parseErrorDetail(response)) ?? "Could not update this cohort");
+    }
+    return (await response.json()) as CohortSummary;
+  });
+
+export const deleteCohort = createServerFn({ method: "POST" })
+  .validator((id: string) => id)
+  .handler(async ({ data: id }): Promise<void> => {
+    const response = await fetch(apiUrl(`/cohorts/${id}`), {
+      method: "DELETE",
+      headers: authHeader(),
+    });
+    if (!response.ok) {
+      throw new Error((await parseErrorDetail(response)) ?? "Could not delete this cohort");
+    }
+  });
+
+export const fetchCohortMembers = createServerFn({ method: "GET" })
+  .validator((id: string) => id)
+  .handler(async ({ data: id }): Promise<CohortMember[]> => {
+    const response = await fetch(apiUrl(`/cohorts/${id}/members`), { headers: authHeader() });
+    if (!response.ok) {
+      throw new Error(`Fetching cohort members failed with status ${String(response.status)}`);
+    }
+    return (await response.json()) as CohortMember[];
+  });
+
+export const addCohortMember = createServerFn({ method: "POST" })
+  .validator((input: { id: string } & AddCohortMemberRequest) => input)
+  .handler(async ({ data }): Promise<CohortMember> => {
+    const { id, ...body } = data;
+    const response = await fetch(apiUrl(`/cohorts/${id}/members`), {
+      method: "POST",
+      headers: { "content-type": "application/json", ...authHeader() },
+      body: JSON.stringify(body),
+    });
+    if (!response.ok) {
+      throw new Error((await parseErrorDetail(response)) ?? "Could not add this member");
+    }
+    return (await response.json()) as CohortMember;
+  });
+
+export const updateCohortMemberRole = createServerFn({ method: "POST" })
+  .validator((input: { id: string; userId: string } & UpdateCohortMemberRoleRequest) => input)
+  .handler(async ({ data }): Promise<CohortMember> => {
+    const { id, userId, ...body } = data;
+    const response = await fetch(apiUrl(`/cohorts/${id}/members/${userId}`), {
+      method: "PATCH",
+      headers: { "content-type": "application/json", ...authHeader() },
+      body: JSON.stringify(body),
+    });
+    if (!response.ok) {
+      throw new Error((await parseErrorDetail(response)) ?? "Could not update this member's role");
+    }
+    return (await response.json()) as CohortMember;
+  });
+
+export const removeCohortMember = createServerFn({ method: "POST" })
+  .validator((input: { id: string; userId: string }) => input)
+  .handler(async ({ data }): Promise<void> => {
+    const response = await fetch(apiUrl(`/cohorts/${data.id}/members/${data.userId}`), {
+      method: "DELETE",
+      headers: authHeader(),
+    });
+    if (!response.ok) {
+      throw new Error((await parseErrorDetail(response)) ?? "Could not remove this member");
+    }
+  });
+
+export const fetchCohortMessages = createServerFn({ method: "GET" })
+  .validator((id: string) => id)
+  .handler(async ({ data: id }): Promise<CohortMessage[]> => {
+    const response = await fetch(apiUrl(`/cohorts/${id}/messages`), { headers: authHeader() });
+    if (!response.ok) {
+      throw new Error(`Fetching cohort messages failed with status ${String(response.status)}`);
+    }
+    return (await response.json()) as CohortMessage[];
+  });
+
+export const sendCohortMessage = createServerFn({ method: "POST" })
+  .validator((input: { id: string } & SendCohortMessageRequest) => input)
+  .handler(async ({ data }): Promise<CohortMessage> => {
+    const { id, ...body } = data;
+    const response = await fetch(apiUrl(`/cohorts/${id}/messages`), {
+      method: "POST",
+      headers: { "content-type": "application/json", ...authHeader() },
+      body: JSON.stringify(body),
+    });
+    if (!response.ok) {
+      throw new Error((await parseErrorDetail(response)) ?? "Could not send this message");
+    }
+    return (await response.json()) as CohortMessage;
   });

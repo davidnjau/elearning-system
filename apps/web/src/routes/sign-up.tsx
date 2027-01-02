@@ -114,6 +114,9 @@ function SignUpPage() {
           <p className="auth-card-footer">
             Already have an account? <Link to="/sign-in">Sign in</Link>
           </p>
+          <p className="auth-card-footer">
+            Want to teach or partner with us? <Link to="/partner-with-us">Partner with us</Link>
+          </p>
         </div>
       </section>
     </AppPageFrame>

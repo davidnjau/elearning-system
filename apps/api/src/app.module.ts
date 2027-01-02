@@ -5,8 +5,10 @@ import { ZodValidationPipe } from "nestjs-zod";
 
 import { pinoConfig } from "./common/logger/pino.config.js";
 import { AdminModule } from "./modules/admin/admin.module.js";
+import { ApplicationsModule } from "./modules/applications/applications.module.js";
 import { AuthModule } from "./modules/auth/auth.module.js";
 import { CatalogModule } from "./modules/catalog/catalog.module.js";
+import { CohortsModule } from "./modules/cohorts/cohorts.module.js";
 import { ContentModule } from "./modules/content/content.module.js";
 import { HealthModule } from "./modules/health/health.module.js";
 import { InstructorsModule } from "./modules/instructors/instructors.module.js";
@@ -34,6 +36,8 @@ import { PrismaModule } from "./prisma/prisma.module.js";
     UploadsModule,
     PlatformSettingsModule,
     PaymentsModule,
+    ApplicationsModule,
+    CohortsModule,
   ],
   providers: [{ provide: APP_PIPE, useClass: ZodValidationPipe }],
 })
